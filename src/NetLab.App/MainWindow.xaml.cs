@@ -1,0 +1,1834 @@
+using System.IO;
+using IoPath = System.IO.Path;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using NetLab.Engine;
+
+namespace NetLab;
+
+public partial class MainWindow : Window
+{
+    const double KartenBreite = 148;
+    const double KartenHoehe = 72;
+    const double RasterSchritt = 24;
+
+    readonly bool selbsttest = Environment.GetEnvironmentVariable("NETLAB_SELBSTTEST") == "1";
+    Projekt projekt = new();
+    Laufzustand zustand = new();
+    string? dateiPfad;
+    bool geaendert;
+    readonly List<string> historie = new();
+    int historiePos = -1;
+    bool historieSperre;
+
+    bool verbindenAktiv;
+    (string Id, string Port)? verbindenVon;
+    readonly HashSet<string> auswahl = new();
+    string? kabelAuswahl;
+
+    readonly Dictionary<string, FrameworkElement> karten = new();
+    readonly List<(Kabel Kabel, Line Linie)> leitungen = new();
+
+    string? zieheId;
+    Point zieheStart;
+    Dictionary<string, Point> zieheUrsprung = new();
+
+    Rectangle? band;
+    Point bandStart;
+    bool bandAn;
+    bool paletteZieht;
+    bool aufgabeGezaehlt;
+
+    bool rasterAn = true;
+    bool animationAn = true;
+    bool wellenAn = true;
+    double zoom = 1;
+
+    PingErgebnis? letzterPing;
+    IReadOnlyList<Schritt> letzteSchritte = Array.Empty<Schritt>();
+    int spielIndex;
+    bool spielt;
+    bool pause;
+    readonly DispatcherTimer spielTimer;
+    Ellipse? paketPunkt;
+
+    readonly List<string> befehlVerlauf = new();
+    int verlaufZeiger = -1;
+    readonly List<string> hinweise = new();
+    readonly List<string> letzteDateien = new();
+
+    readonly HashSet<string> geloesteLektionen = new();
+    readonly HashSet<string> freigeschalteteErfolge = new();
+    int pingErfolge;
+    int aufgabenErfolge;
+    int subnetzErfolge;
+
+    Lage lage = new();
+    string bereich = "werkstatt";
+
+    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        spielTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
+        spielTimer.Tick += (_, _) => SpielTick();
+        if (!selbsttest) LadeEinstellungen();
+        LadeFortschritt();
+        if (selbsttest || !LadeAutosave())
+            SetzeProjekt(Beispiel.Firmennetz(), null, false);
+        BauePalette();
+        TerminalAusgabe.Text = "Befehle wirken nur in der Simulation. „hilfe“ listet Version " + Produkt.Version + ".\n";
+        WellenFeld.Aktiv = wellenAn && !selbsttest;
+        WellenFeld.Anwenden();
+        Closing += (_, _) => BeimSchliessen();
+        Closed += (_, _) => { WellenFeld.Stopp(); spielTimer.Stop(); };
+        PreviewKeyDown += VorschauTaste;
+        Loaded += (_, _) => AktualisiereSimulation();
+        ContentRendered += (_, _) => NachErstemBild();
+        AktualisiereSimulation();
+        MarkiereWerkzeug();
+        ZeigeBereich(bereich);
+    }
+
+    void NachErstemBild()
+    {
+        if (!selbsttest) return;
+        var text = Selbsttest();
+        var bild = IoPath.Combine(IoPath.GetTempPath(), "netlab-selbsttest.png");
+        var bericht = IoPath.Combine(IoPath.GetTempPath(), "netlab-selbsttest.txt");
+        try { SpeichereBild(bild); } catch (Exception ex) { text += "\nBild: " + ex.Message; }
+        File.WriteAllText(bericht, text);
+        Application.Current.Shutdown(text.StartsWith("ok", StringComparison.Ordinal) ? 0 : 1);
+    }
+
+    string Selbsttest()
+    {
+        if (StoppKnopf.IsEnabled) return "Stopp ist aktiv, obwohl nichts läuft.";
+        if (!StartKnopf.IsEnabled) return "Start ist deaktiviert, obwohl Quelle und Ziel stehen.";
+        StarteBerechnung(abspielen: false);
+        if (letzterPing == null || !letzterPing.Erfolgreich)
+            return "Ping im Beispielnetz fehlgeschlagen: " + (letzterPing?.Detail ?? "kein Ergebnis");
+        if (StoppKnopf.IsEnabled) return "Stopp blieb nach der sofortigen Berechnung aktiv.";
+        if (SpurListe.Items.Count == 0) return "Die Paketspur ist leer.";
+        var pfad = IoPath.Combine(IoPath.GetTempPath(), "netlab-rundreise.netlab");
+        File.WriteAllText(pfad, ProjektDatei.Speichern(projekt));
+        var geladen = ProjektDatei.Laden(File.ReadAllText(pfad));
+        var pruef = Simulator.Ping(geladen, new Laufzustand(), geladen.Geraete.First(g => g.Name == "PC-01").Id, "192.168.20.10", 1);
+        if (!pruef.Erfolgreich) return "Gespeichertes Projekt antwortet nicht: " + pruef.Detail;
+        if (Lernen.Lektionen.Count != 8) return "Lektionen: " + Lernen.Lektionen.Count;
+        return "ok";
+    }
+
+    void SpeichereBild(string pfad)
+    {
+        UpdateLayout();
+        var breite = Math.Max(1, (int)ActualWidth);
+        var hoehe = Math.Max(1, (int)ActualHeight);
+        var bild = new RenderTargetBitmap(breite, hoehe, 96, 96, PixelFormats.Pbgra32);
+        bild.Render(this);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bild));
+        using var stream = File.Create(pfad);
+        encoder.Save(stream);
+    }
+
+    static string DatenOrdner()
+    {
+        var ordner = IoPath.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NetLab");
+        Directory.CreateDirectory(ordner);
+        return ordner;
+    }
+
+    void LadeEinstellungen()
+    {
+        var pfad = IoPath.Combine(DatenOrdner(), "einstellungen.json");
+        if (!File.Exists(pfad)) return;
+        try
+        {
+            lage = JsonSerializer.Deserialize<Lage>(File.ReadAllText(pfad), Json) ?? new Lage();
+            if (lage.Width >= MinWidth && lage.Height >= MinHeight)
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual;
+                Left = lage.Left;
+                Top = lage.Top;
+                Width = lage.Width;
+                Height = lage.Height;
+            }
+            if (lage.Maximiert) WindowState = WindowState.Maximized;
+            rasterAn = lage.Raster;
+            animationAn = lage.Animation;
+            wellenAn = lage.Wellen;
+            RasterKasten.IsChecked = rasterAn;
+            AnimationKasten.IsChecked = animationAn;
+            Welt.RasterAktiv = rasterAn;
+            if (lage.Links >= 0) SpalteLinks.Width = new GridLength(lage.Links);
+            if (lage.Rechts >= 0) SpalteRechts.Width = new GridLength(lage.Rechts);
+            if (lage.Unten >= 160) ZeileUnten.Height = new GridLength(lage.Unten);
+            bereich = string.IsNullOrWhiteSpace(lage.Bereich) ? "werkstatt" : lage.Bereich;
+            letzteDateien.Clear();
+            letzteDateien.AddRange(lage.Letzte.Where(File.Exists).Take(8));
+        }
+        catch
+        {
+            lage = new Lage();
+        }
+    }
+
+    void SpeichereEinstellungen()
+    {
+        if (WindowState == WindowState.Normal)
+        {
+            lage.Left = Left;
+            lage.Top = Top;
+            lage.Width = Width;
+            lage.Height = Height;
+            lage.Maximiert = false;
+        }
+        else lage.Maximiert = WindowState == WindowState.Maximized;
+        lage.Raster = rasterAn;
+        lage.Animation = animationAn;
+        lage.Wellen = wellenAn;
+        lage.Links = SpalteLinks.Width.Value;
+        lage.Rechts = SpalteRechts.Width.Value;
+        lage.Unten = ZeileUnten.Height.Value;
+        lage.Bereich = bereich;
+        lage.Letzte = letzteDateien.Take(8).ToList();
+        File.WriteAllText(IoPath.Combine(DatenOrdner(), "einstellungen.json"), JsonSerializer.Serialize(lage, Json));
+    }
+
+    void LadeFortschritt()
+    {
+        var pfad = IoPath.Combine(DatenOrdner(), "fortschritt.json");
+        if (!File.Exists(pfad)) return;
+        try
+        {
+            var stand = JsonSerializer.Deserialize<Stand>(File.ReadAllText(pfad), Json);
+            if (stand == null) return;
+            foreach (var id in stand.Lektionen) geloesteLektionen.Add(id);
+            foreach (var id in stand.Erfolge) freigeschalteteErfolge.Add(id);
+            pingErfolge = stand.PingErfolge;
+            aufgabenErfolge = stand.Aufgaben;
+            subnetzErfolge = stand.Subnetze;
+        }
+        catch
+        {
+            // Ein beschädigter Lernstand wird nicht überschrieben, bis etwas Neues dazukommt.
+        }
+    }
+
+    void SpeichereFortschritt()
+    {
+        if (selbsttest) return;
+        var stand = new Stand
+        {
+            Lektionen = geloesteLektionen.ToList(),
+            Erfolge = freigeschalteteErfolge.ToList(),
+            PingErfolge = pingErfolge,
+            Aufgaben = aufgabenErfolge,
+            Subnetze = subnetzErfolge
+        };
+        File.WriteAllText(IoPath.Combine(DatenOrdner(), "fortschritt.json"), JsonSerializer.Serialize(stand, Json));
+    }
+
+    bool LadeAutosave()
+    {
+        var pfad = IoPath.Combine(DatenOrdner(), "autosave.netlab");
+        if (!File.Exists(pfad)) return false;
+        try
+        {
+            SetzeProjekt(ProjektDatei.Laden(File.ReadAllText(pfad)), null, false);
+            Status("Automatische Sicherung geladen. Sie liegt nur auf diesem PC.");
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    void SchreibeAutosave()
+    {
+        if (selbsttest) return;
+        File.WriteAllText(IoPath.Combine(DatenOrdner(), "autosave.netlab"), ProjektDatei.Speichern(projekt));
+    }
+
+    void BeimSchliessen()
+    {
+        if (selbsttest) return;
+        try
+        {
+            SpeichereEinstellungen();
+            SpeichereFortschritt();
+            SchreibeAutosave();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Die Sicherung konnte nicht geschrieben werden: " + ex.Message, "NetLab");
+        }
+    }
+
+    void SetzeProjekt(Projekt neu, string? pfad, bool sichern)
+    {
+        historieSperre = true;
+        projekt = neu;
+        dateiPfad = pfad;
+        zustand = new Laufzustand();
+        historie.Clear();
+        historiePos = -1;
+        auswahl.Clear();
+        kabelAuswahl = null;
+        verbindenVon = null;
+        historieSperre = false;
+        StoppeWiedergabe(leer: true);
+        Merken(false);
+        geaendert = false;
+        ProjektTitel.Text = projekt.Name;
+        ZeichneAlles();
+        AktualisiereGeraeteWahl();
+        if (sichern) SchreibeAutosave();
+    }
+
+    void Merken(bool alsAenderung = true)
+    {
+        if (historieSperre) return;
+        var json = ProjektDatei.Speichern(projekt);
+        if (historiePos >= 0 && historie[historiePos] == json) return;
+        if (historiePos >= 0 && historiePos < historie.Count - 1)
+            historie.RemoveRange(historiePos + 1, historie.Count - historiePos - 1);
+        historie.Add(json);
+        if (historie.Count > 80)
+        {
+            historie.RemoveAt(0);
+            historiePos = historie.Count - 1;
+        }
+        else historiePos = historie.Count - 1;
+        if (alsAenderung)
+        {
+            geaendert = true;
+            if (!selbsttest) SchreibeAutosave();
+        }
+    }
+
+    void Rueckgaengig()
+    {
+        if (historiePos <= 0) return;
+        historiePos--;
+        LadeHistorie();
+    }
+
+    void Wiederholen()
+    {
+        if (historiePos >= historie.Count - 1) return;
+        historiePos++;
+        LadeHistorie();
+    }
+
+    void LadeHistorie()
+    {
+        historieSperre = true;
+        projekt = ProjektDatei.Laden(historie[historiePos]);
+        zustand.Leeren();
+        historieSperre = false;
+        StoppeWiedergabe(leer: true);
+        ZeichneAlles();
+        AktualisiereGeraeteWahl();
+        ZeigeEigenschaften();
+        Status("Stand wiederhergestellt. ARP-Cache und MAC-Tabellen wurden geleert.");
+    }
+
+    void BauePalette()
+    {
+        Palette.Children.Clear();
+        foreach (var art in new[] { GeraeteArt.Pc, GeraeteArt.Server, GeraeteArt.Switch, GeraeteArt.Router })
+        {
+            var zeile = new Border
+            {
+                Background = new SolidColorBrush(Color.FromRgb(0x10, 0x1C, 0x28)),
+                BorderBrush = (Brush)FindResource("Linie"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(8),
+                Margin = new Thickness(0, 0, 0, 8),
+                Cursor = Cursors.Hand,
+                Tag = art
+            };
+            var raster = new Grid();
+            raster.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
+            raster.ColumnDefinitions.Add(new ColumnDefinition());
+            var icon = GeraeteIcon(art);
+            icon.VerticalAlignment = VerticalAlignment.Center;
+            var name = new TextBlock
+            {
+                Text = art switch
+                {
+                    GeraeteArt.Pc => "PC",
+                    GeraeteArt.Server => "Server",
+                    GeraeteArt.Switch => "Switch",
+                    _ => "Router"
+                },
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(8, 0, 0, 0)
+            };
+            Grid.SetColumn(name, 1);
+            raster.Children.Add(icon);
+            raster.Children.Add(name);
+            zeile.Child = raster;
+            zeile.MouseMove += Palette_MouseMove;
+            Palette.Children.Add(zeile);
+        }
+    }
+
+    void Palette_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (paletteZieht || e.LeftButton != MouseButtonState.Pressed) return;
+        var art = (GeraeteArt)((FrameworkElement)sender).Tag;
+        paletteZieht = true;
+        try { DragDrop.DoDragDrop((DependencyObject)sender, art.ToString(), DragDropEffects.Copy); }
+        finally { paletteZieht = false; }
+    }
+
+    void Welt_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(DataFormats.StringFormat) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    void Welt_Drop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.StringFormat) is not string text || !Enum.TryParse<GeraeteArt>(text, out var art)) return;
+        var punkt = e.GetPosition(Welt);
+        var geraet = projekt.Hinzufuegen(art, Raste(punkt.X), Raste(punkt.Y));
+        Merken();
+        auswahl.Clear();
+        auswahl.Add(geraet.Id);
+        ZeichneAlles();
+        ZeigeEigenschaften();
+        Status(geraet.Name + " liegt auf der Fläche.");
+    }
+
+    double Raste(double wert) => rasterAn ? Math.Round(wert / RasterSchritt) * RasterSchritt : wert;
+
+    void ZeichneAlles()
+    {
+        paketPunkt = null;
+        Welt.Children.Clear();
+        karten.Clear();
+        leitungen.Clear();
+        foreach (var kabel in projekt.Kabel)
+        {
+            var linie = new Line { StrokeThickness = kabel.Id == kabelAuswahl ? 3.2 : 1.8, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
+            linie.Stroke = KabelPinsel(kabel.Zustand);
+            linie.Tag = kabel.Id;
+            Welt.Children.Add(linie);
+            leitungen.Add((kabel, linie));
+        }
+        foreach (var geraet in projekt.Geraete)
+            Welt.Children.Add(BaueKarte(geraet));
+        AktualisiereLeitungen();
+        Welt.RasterAktiv = rasterAn;
+        Welt.InvalidateVisual();
+    }
+
+    FrameworkElement BaueKarte(Geraet geraet)
+    {
+        var gewaehlt = auswahl.Contains(geraet.Id);
+        var rahmen = new Border
+        {
+            Width = KartenBreite,
+            Height = KartenHoehe,
+            Background = (Brush)FindResource("Karte"),
+            BorderBrush = gewaehlt ? (Brush)FindResource("Akzent") : (Brush)FindResource("Linie"),
+            BorderThickness = new Thickness(gewaehlt ? 2 : 1),
+            CornerRadius = new CornerRadius(10),
+            Cursor = Cursors.SizeAll,
+            ToolTip = geraet.Name
+        };
+        var raster = new Grid { Margin = new Thickness(8, 6, 8, 6) };
+        raster.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
+        raster.ColumnDefinitions.Add(new ColumnDefinition());
+        var icon = GeraeteIcon(geraet.Art);
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+        text.Children.Add(new TextBlock { Text = geraet.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        text.Children.Add(new TextBlock { Text = Untertitel(geraet), Foreground = (Brush)FindResource("Gedimmt"), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis });
+        Grid.SetColumn(text, 1);
+        raster.Children.Add(icon);
+        raster.Children.Add(text);
+        rahmen.Child = raster;
+        rahmen.MouseLeftButtonDown += (_, e) => KarteDown(geraet, e);
+
+        var box = new StackPanel { Width = KartenBreite };
+        box.Children.Add(rahmen);
+        if (gewaehlt || verbindenAktiv)
+        {
+            var ports = new WrapPanel { Width = KartenBreite, Margin = new Thickness(0, 4, 0, 0) };
+            foreach (var port in geraet.Schnittstellen)
+            {
+                var belegt = projekt.BelegterPort(geraet.Id, port.Name) != null;
+                var knopf = new Button
+                {
+                    Content = port.Name,
+                    FontSize = 10,
+                    Margin = new Thickness(0, 0, 4, 4),
+                    Padding = new Thickness(4, 2, 4, 2),
+                    Background = belegt ? new SolidColorBrush(Color.FromRgb(0x16, 0x48, 0x5A)) : new SolidColorBrush(Color.FromRgb(0x10, 0x1C, 0x28)),
+                    Foreground = (Brush)FindResource("Text"),
+                    BorderBrush = (Brush)FindResource("Linie"),
+                    Cursor = Cursors.Hand,
+                    ToolTip = belegt ? "Belegt" : "Frei"
+                };
+                var portName = port.Name;
+                knopf.PreviewMouseLeftButtonDown += (_, e) =>
+                {
+                    e.Handled = true;
+                    PortGewaehlt(geraet.Id, portName);
+                };
+                ports.Children.Add(knopf);
+            }
+            box.Children.Add(ports);
+        }
+        Canvas.SetLeft(box, geraet.X);
+        Canvas.SetTop(box, geraet.Y);
+        karten[geraet.Id] = box;
+        return box;
+    }
+
+    static string Untertitel(Geraet geraet)
+    {
+        if (geraet.IstSwitch) return "Layer-2, " + geraet.Schnittstellen.Count + " Ports";
+        var adressen = geraet.Schnittstellen.Where(s => s.HatIpv4).Select(s => s.Ipv4).ToList();
+        if (adressen.Count == 0) return geraet.IstRouter ? "ohne IPv4" : "keine IPv4";
+        if (geraet.IstRouter && adressen.Count > 1) return adressen[0] + " +" + (adressen.Count - 1);
+        return adressen[0];
+    }
+
+    static FrameworkElement GeraeteIcon(GeraeteArt art)
+    {
+        var strich = art switch
+        {
+            GeraeteArt.Pc => "#1597D4",
+            GeraeteArt.Server => "#00D9DF",
+            GeraeteArt.Switch => "#22C55E",
+            _ => "#F59E0B"
+        };
+        var flaeche = new Canvas { Width = 32, Height = 32 };
+        var pinsel = Hex(strich);
+        var fuellung = Hex("#102833");
+        if (art == GeraeteArt.Pc)
+        {
+            flaeche.Children.Add(Kasten(4, 4, 24, 16, pinsel, fuellung));
+            flaeche.Children.Add(Kasten(12, 20, 8, 3, pinsel, pinsel));
+            flaeche.Children.Add(Kasten(8, 23, 16, 2, pinsel, pinsel));
+        }
+        else if (art == GeraeteArt.Server)
+        {
+            flaeche.Children.Add(Kasten(5, 3, 22, 7, pinsel, fuellung));
+            flaeche.Children.Add(Kasten(5, 12, 22, 7, pinsel, fuellung));
+            flaeche.Children.Add(Kasten(5, 21, 22, 7, pinsel, fuellung));
+        }
+        else if (art == GeraeteArt.Switch)
+        {
+            flaeche.Children.Add(Kasten(3, 8, 26, 16, pinsel, fuellung));
+            for (var i = 0; i < 4; i++)
+                flaeche.Children.Add(Kasten(6 + i * 6, 14, 4, 4, pinsel, pinsel));
+        }
+        else
+        {
+            flaeche.Children.Add(new Ellipse
+            {
+                Width = 22,
+                Height = 22,
+                Stroke = pinsel,
+                StrokeThickness = 1.6,
+                Fill = fuellung
+            });
+            Canvas.SetLeft(flaeche.Children[0], 5);
+            Canvas.SetTop(flaeche.Children[0], 5);
+            flaeche.Children.Add(new TextBlock
+            {
+                Text = "R",
+                Foreground = pinsel,
+                FontWeight = FontWeights.Bold,
+                FontSize = 12
+            });
+            Canvas.SetLeft(flaeche.Children[1], 11);
+            Canvas.SetTop(flaeche.Children[1], 7);
+        }
+        return flaeche;
+    }
+
+    static Rectangle Kasten(double x, double y, double b, double h, Brush strich, Brush fuellung)
+    {
+        var rect = new Rectangle { Width = b, Height = h, Stroke = strich, StrokeThickness = 1.4, Fill = fuellung, RadiusX = 1.5, RadiusY = 1.5 };
+        Canvas.SetLeft(rect, x);
+        Canvas.SetTop(rect, y);
+        return rect;
+    }
+
+    void KarteDown(Geraet geraet, MouseButtonEventArgs e)
+    {
+        if (verbindenAktiv) return;
+        kabelAuswahl = null;
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+        {
+            if (!auswahl.Add(geraet.Id)) auswahl.Remove(geraet.Id);
+        }
+        else if (!auswahl.Contains(geraet.Id))
+        {
+            auswahl.Clear();
+            auswahl.Add(geraet.Id);
+        }
+        zieheId = geraet.Id;
+        zieheStart = e.GetPosition(Welt);
+        zieheUrsprung = projekt.Geraete.Where(g => auswahl.Contains(g.Id)).ToDictionary(g => g.Id, g => new Point(g.X, g.Y));
+        ZeichneAlles();
+        ZeigeEigenschaften();
+        Welt.CaptureMouse();
+        if (geraet.IstEndgeraet || geraet.IstRouter) WaehleQuelle(geraet.Id);
+        e.Handled = true;
+    }
+
+    void Bewege(Point punkt)
+    {
+        var dx = punkt.X - zieheStart.X;
+        var dy = punkt.Y - zieheStart.Y;
+        foreach (var id in auswahl)
+        {
+            var geraet = projekt.Finde(id);
+            if (geraet == null || !zieheUrsprung.TryGetValue(id, out var ursprung)) continue;
+            geraet.X = Math.Max(0, Raste(ursprung.X + dx));
+            geraet.Y = Math.Max(0, Raste(ursprung.Y + dy));
+            if (karten.TryGetValue(id, out var element))
+            {
+                Canvas.SetLeft(element, geraet.X);
+                Canvas.SetTop(element, geraet.Y);
+            }
+        }
+        AktualisiereLeitungen();
+    }
+
+    void BeendeZug()
+    {
+        if (zieheId == null) return;
+        var bewegt = false;
+        foreach (var id in auswahl)
+        {
+            var geraet = projekt.Finde(id);
+            if (geraet == null || !zieheUrsprung.TryGetValue(id, out var ursprung)) continue;
+            if (Math.Abs(geraet.X - ursprung.X) > 0.5 || Math.Abs(geraet.Y - ursprung.Y) > 0.5) bewegt = true;
+        }
+        zieheId = null;
+        if (bewegt) Merken();
+    }
+
+    void AktualisiereLeitungen()
+    {
+        foreach (var (kabel, linie) in leitungen)
+        {
+            var a = projekt.Finde(kabel.GeraetA);
+            var b = projekt.Finde(kabel.GeraetB);
+            if (a == null || b == null) continue;
+            linie.X1 = a.X + KartenBreite / 2;
+            linie.Y1 = a.Y + KartenHoehe / 2;
+            linie.X2 = b.X + KartenBreite / 2;
+            linie.Y2 = b.Y + KartenHoehe / 2;
+            linie.Stroke = KabelPinsel(kabel.Zustand);
+            linie.StrokeThickness = kabel.Id == kabelAuswahl ? 3.2 : 1.8;
+        }
+    }
+
+    Brush KabelPinsel(KabelZustand zustandKabel) => zustandKabel switch
+    {
+        KabelZustand.Aktiv => (Brush)FindResource("Ok"),
+        KabelZustand.Unterbrochen => (Brush)FindResource("Fehler"),
+        KabelZustand.Initialisiert => (Brush)FindResource("Warn"),
+        _ => (Brush)FindResource("Gedimmt")
+    };
+
+    void Welt_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource != Welt) return;
+        kabelAuswahl = null;
+        if (verbindenAktiv)
+        {
+            Status("Verbindungen beginnen an einem Anschluss, nicht auf der freien Fläche.");
+            return;
+        }
+        if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) auswahl.Clear();
+        bandStart = e.GetPosition(Welt);
+        band = new Rectangle
+        {
+            Stroke = (Brush)FindResource("Akzent"),
+            StrokeThickness = 1,
+            Fill = new SolidColorBrush(Color.FromArgb(30, 0, 217, 223)),
+            IsHitTestVisible = false
+        };
+        Canvas.SetLeft(band, bandStart.X);
+        Canvas.SetTop(band, bandStart.Y);
+        Welt.Children.Add(band);
+        bandAn = true;
+        Welt.CaptureMouse();
+        ZeigeEigenschaften();
+    }
+
+    void Welt_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (zieheId != null && e.LeftButton == MouseButtonState.Pressed)
+        {
+            Bewege(e.GetPosition(Welt));
+            return;
+        }
+        if (!bandAn || band == null) return;
+        var punkt = e.GetPosition(Welt);
+        var x = Math.Min(punkt.X, bandStart.X);
+        var y = Math.Min(punkt.Y, bandStart.Y);
+        Canvas.SetLeft(band, x);
+        Canvas.SetTop(band, y);
+        band.Width = Math.Abs(punkt.X - bandStart.X);
+        band.Height = Math.Abs(punkt.Y - bandStart.Y);
+    }
+
+    void Welt_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (zieheId != null)
+        {
+            BeendeZug();
+            Welt.ReleaseMouseCapture();
+            e.Handled = true;
+            return;
+        }
+        if (!bandAn || band == null) return;
+        var flaeche = new Rect(Canvas.GetLeft(band), Canvas.GetTop(band), band.Width, band.Height);
+        Welt.Children.Remove(band);
+        band = null;
+        bandAn = false;
+        Welt.ReleaseMouseCapture();
+        foreach (var geraet in projekt.Geraete)
+        {
+            var kartenRect = new Rect(geraet.X, geraet.Y, KartenBreite, KartenHoehe);
+            if (flaeche.Width < 4 && flaeche.Height < 4) continue;
+            if (kartenRect.IntersectsWith(flaeche)) auswahl.Add(geraet.Id);
+        }
+        var nah = NaechstesKabel(e.GetPosition(Welt));
+        if (nah != null && flaeche.Width < 4)
+        {
+            kabelAuswahl = nah.Id;
+            auswahl.Clear();
+        }
+        ZeichneAlles();
+        ZeigeEigenschaften();
+    }
+
+    Kabel? NaechstesKabel(Point punkt)
+    {
+        Kabel? treffer = null;
+        var beste = 10.0;
+        foreach (var (kabel, linie) in leitungen)
+        {
+            var abstand = Abstand(punkt, new Point(linie.X1, linie.Y1), new Point(linie.X2, linie.Y2));
+            if (abstand < beste)
+            {
+                beste = abstand;
+                treffer = kabel;
+            }
+        }
+        return treffer;
+    }
+
+    static double Abstand(Point p, Point a, Point b)
+    {
+        var dx = b.X - a.X;
+        var dy = b.Y - a.Y;
+        var laenge = dx * dx + dy * dy;
+        if (laenge < 1) return (p - a).Length;
+        var t = Math.Clamp(((p.X - a.X) * dx + (p.Y - a.Y) * dy) / laenge, 0, 1);
+        var projektion = new Point(a.X + t * dx, a.Y + t * dy);
+        return (p - projektion).Length;
+    }
+
+    void Welt_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) return;
+        zoom = Math.Clamp(zoom + (e.Delta > 0 ? 0.1 : -0.1), 0.5, 1.8);
+        Welt.LayoutTransform = new ScaleTransform(zoom, zoom);
+        Status("Zoom " + Math.Round(zoom * 100) + " %");
+        e.Handled = true;
+    }
+
+    void PortGewaehlt(string geraetId, string port)
+    {
+        verbindenAktiv = true;
+        MarkiereWerkzeug();
+        if (verbindenVon == null)
+        {
+            verbindenVon = (geraetId, port);
+            var geraet = projekt.Finde(geraetId);
+            Status("Erster Anschluss: " + geraet?.Name + " " + port + ". Wähle jetzt den zweiten.");
+            return;
+        }
+        if (verbindenVon.Value.Id == geraetId && verbindenVon.Value.Port.Equals(port, StringComparison.OrdinalIgnoreCase))
+        {
+            verbindenVon = null;
+            Status("Auswahl des Anschlusses aufgehoben.");
+            return;
+        }
+        var fehler = projekt.Verbinden(verbindenVon.Value.Id, verbindenVon.Value.Port, geraetId, port);
+        var von = projekt.Finde(verbindenVon.Value.Id);
+        var nach = projekt.Finde(geraetId);
+        verbindenVon = null;
+        if (fehler != null)
+        {
+            Status(fehler);
+            Hinweis(fehler);
+            return;
+        }
+        Merken();
+        ZeichneAlles();
+        Status(von?.Name + " " + port + " ist verbunden mit " + nach?.Name + ".");
+        SimulationVeraltet("Die Verbindung ist neu. Der letzte Ping gilt nicht mehr.");
+    }
+
+    void ZeigeEigenschaften()
+    {
+        EigenschaftHost.Children.Clear();
+        if (kabelAuswahl != null)
+        {
+            var kabel = projekt.Kabel.FirstOrDefault(k => k.Id == kabelAuswahl);
+            if (kabel == null) return;
+            EigenschaftTitel.Text = "Verbindung";
+            var a = projekt.Finde(kabel.GeraetA);
+            var b = projekt.Finde(kabel.GeraetB);
+            EigenschaftHost.Children.Add(Info(a?.Name + " " + kabel.PortA));
+            EigenschaftHost.Children.Add(Info("→ " + b?.Name + " " + kabel.PortB));
+            EigenschaftHost.Children.Add(Beschriftung("Zustand"));
+            var wahl = new ComboBox { Margin = new Thickness(0, 2, 0, 8) };
+            ComboBoxItem? gewaehlt = null;
+            foreach (var zustandKabel in new[] { KabelZustand.Aktiv, KabelZustand.Initialisiert, KabelZustand.Unterbrochen, KabelZustand.Deaktiviert })
+            {
+                var eintrag = new ComboBoxItem { Content = ZustandText(zustandKabel), Tag = zustandKabel };
+                wahl.Items.Add(eintrag);
+                if (zustandKabel == kabel.Zustand) gewaehlt = eintrag;
+            }
+            wahl.SelectedItem = gewaehlt;
+            wahl.SelectionChanged += (_, _) =>
+            {
+                if (wahl.SelectedItem is ComboBoxItem item && item.Tag is KabelZustand neu && neu != kabel.Zustand)
+                {
+                    kabel.Zustand = neu;
+                    Merken();
+                    AktualisiereLeitungen();
+                    SimulationVeraltet("Der Verbindungszustand hat sich geändert.");
+                }
+            };
+            EigenschaftHost.Children.Add(wahl);
+            EigenschaftHost.Children.Add(Info("Grün aktiv, Gelb initialisiert, Rot unterbrochen, Grau deaktiviert."));
+            return;
+        }
+        if (auswahl.Count != 1)
+        {
+            EigenschaftTitel.Text = auswahl.Count == 0 ? "Gerätekonfiguration" : auswahl.Count + " Geräte";
+            EigenschaftHost.Children.Add(Info(auswahl.Count == 0
+                ? "Wähle ein Gerät oder eine Verbindung."
+                : "Mehrfachauswahl. Entf löscht die markierten Geräte. Die Eigenschaften gelten je Gerät."));
+            return;
+        }
+        var geraet = projekt.Finde(auswahl.First());
+        if (geraet == null) return;
+        EigenschaftTitel.Text = geraet.Name;
+        EigenschaftHost.Children.Add(Beschriftung("Name"));
+        var name = new TextBox { Text = geraet.Name, Margin = new Thickness(0, 2, 0, 8) };
+        name.LostFocus += (_, _) =>
+        {
+            var text = name.Text.Trim();
+            if (text.Length == 0 || text == geraet.Name) return;
+            geraet.Name = text;
+            Merken();
+            ZeichneAlles();
+            AktualisiereGeraeteWahl();
+            EigenschaftTitel.Text = geraet.Name;
+        };
+        EigenschaftHost.Children.Add(name);
+        if (geraet.IstEndgeraet) HostFelder(geraet);
+        else if (geraet.IstSwitch) SwitchFelder(geraet);
+        else RouterFelder(geraet);
+    }
+
+    void HostFelder(Geraet geraet)
+    {
+        var port = geraet.Schnittstellen[0];
+        EigenschaftHost.Children.Add(Info("MAC " + port.Mac));
+        var aktiv = new CheckBox { Content = port.Name + " aktiv", IsChecked = port.Aktiv };
+        aktiv.Checked += (_, _) => SchnittstelleAktiv(port, true);
+        aktiv.Unchecked += (_, _) => SchnittstelleAktiv(port, false);
+        EigenschaftHost.Children.Add(aktiv);
+        EigenschaftHost.Children.Add(Beschriftung("Adressmodus"));
+        var modus = new ComboBox { Margin = new Thickness(0, 2, 0, 4) };
+        modus.Items.Add(new ComboBoxItem { Content = "Statisch", Tag = AdressModus.Statisch });
+        modus.Items.Add(new ComboBoxItem { Content = "DHCP", Tag = AdressModus.Dhcp });
+        modus.SelectedIndex = port.Modus == AdressModus.Dhcp ? 1 : 0;
+        modus.SelectionChanged += (_, _) =>
+        {
+            if (modus.SelectedItem is not ComboBoxItem item || item.Tag is not AdressModus neu || neu == port.Modus) return;
+            port.Modus = neu;
+            if (neu == AdressModus.Dhcp) port.Ipv4 = "";
+            Merken();
+            zustand.Leeren();
+            SimulationVeraltet("Der Adressmodus hat sich geändert.");
+            ZeigeEigenschaften();
+        };
+        EigenschaftHost.Children.Add(modus);
+        EigenschaftHost.Children.Add(Info(port.Modus == AdressModus.Dhcp
+            ? "Ein DHCP-Server ist in 0.1.0 nicht vorhanden. Die Schnittstelle bekommt keine Adresse."
+            : "Die Adresse gilt, sobald das Feld verlassen wird."));
+        if (port.Modus == AdressModus.Statisch)
+        {
+            Adressfelder(port, mitGateway: true);
+            if (port.HatIpv4 && Ipv4.Versuchen(port.Ipv4, out var ip))
+            {
+                var netz = Ipv4.Netz(ip, port.Praefix).Text;
+                var broadcast = Ipv4.Broadcast(ip, port.Praefix);
+                EigenschaftHost.Children.Add(Info("Berechnetes Netz " + netz + "/" + port.Praefix
+                    + (broadcast == null ? ". Kein Broadcast bei /" + port.Praefix + "." : ". Broadcast " + broadcast.Value.Text + ".")));
+            }
+        }
+        EigenschaftHost.Children.Add(Info("IPv6 wird in 0.1.0 nicht konfiguriert."));
+    }
+
+    void SwitchFelder(Geraet geraet)
+    {
+        EigenschaftHost.Children.Add(Info("Dieser Switch bewertet Ethernet-Rahmen. IP-Adressen an seinen Ports hätten keine Wirkung und fehlen deshalb."));
+        foreach (var port in geraet.Schnittstellen)
+        {
+            var kabel = projekt.BelegterPort(geraet.Id, port.Name);
+            var gegen = kabel == null ? "frei" : Gegenstelle(kabel, geraet.Id);
+            var aktiv = new CheckBox { Content = port.Name + " · " + (port.Aktiv ? "aktiv" : "aus") + " · " + gegen, IsChecked = port.Aktiv, Margin = new Thickness(0, 2, 0, 0) };
+            var ziel = port;
+            aktiv.Checked += (_, _) => SchnittstelleAktiv(ziel, true);
+            aktiv.Unchecked += (_, _) => SchnittstelleAktiv(ziel, false);
+            EigenschaftHost.Children.Add(aktiv);
+        }
+        EigenschaftHost.Children.Add(Beschriftung("MAC-Tabelle"));
+        if (!zustand.MacTabellen.TryGetValue(geraet.Id, out var tabelle) || tabelle.Count == 0)
+            EigenschaftHost.Children.Add(Info("Noch leer. Sie entsteht, wenn ein Rahmen den Switch durchläuft, und steht nicht in der Projektdatei."));
+        else
+            foreach (var eintrag in tabelle.OrderBy(e => e.Value))
+                EigenschaftHost.Children.Add(Info(eintrag.Key + " an " + eintrag.Value));
+    }
+
+    void RouterFelder(Geraet geraet)
+    {
+        EigenschaftHost.Children.Add(Info("Verbundene Routen entstehen aus den Interface-Adressen."));
+        foreach (var port in geraet.Schnittstellen.Where(s => s.Aktiv && s.HatIpv4 && Ipv4.Versuchen(s.Ipv4, out _)))
+        {
+            var ip = Ipv4.Parse(port.Ipv4);
+            EigenschaftHost.Children.Add(Info(Ipv4.Netz(ip, port.Praefix).Text + "/" + port.Praefix + " direkt über " + port.Name));
+        }
+        foreach (var port in geraet.Schnittstellen)
+        {
+            EigenschaftHost.Children.Add(Beschriftung(port.Name + " · MAC " + port.Mac));
+            var aktiv = new CheckBox { Content = "Aktiv", IsChecked = port.Aktiv };
+            var ziel = port;
+            aktiv.Checked += (_, _) => SchnittstelleAktiv(ziel, true);
+            aktiv.Unchecked += (_, _) => SchnittstelleAktiv(ziel, false);
+            EigenschaftHost.Children.Add(aktiv);
+            Adressfelder(port, mitGateway: false);
+        }
+        EigenschaftHost.Children.Add(Beschriftung("Statische Routen"));
+        if (geraet.Routen.Count == 0)
+            EigenschaftHost.Children.Add(Info("Keine statische Route. Die Standardroute wäre 0.0.0.0/0."));
+        foreach (var route in geraet.Routen.ToList())
+        {
+            var zeile = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
+            zeile.Children.Add(new TextBlock { Text = route.Netz + "/" + route.Praefix + " → " + route.NaechsterHop, VerticalAlignment = VerticalAlignment.Center });
+            var weg = new Button { Content = "Entfernen", Style = (Style)FindResource("AktionsKnopf"), HorizontalAlignment = HorizontalAlignment.Right };
+            DockPanel.SetDock(weg, Dock.Right);
+            var routeFest = route;
+            weg.Click += (_, _) =>
+            {
+                geraet.Routen.Remove(routeFest);
+                Merken();
+                SimulationVeraltet("Eine Route wurde entfernt.");
+                ZeigeEigenschaften();
+            };
+            zeile.Children.Add(weg);
+            EigenschaftHost.Children.Add(zeile);
+        }
+        var netz = Feld("");
+        var praefix = Feld("24");
+        var hop = Feld("");
+        EigenschaftHost.Children.Add(Beschriftung("Neue Route: Netz, Präfix, nächster Hop"));
+        EigenschaftHost.Children.Add(netz);
+        EigenschaftHost.Children.Add(praefix);
+        EigenschaftHost.Children.Add(hop);
+        var hinzu = new Button { Content = "Route hinzufügen", Style = (Style)FindResource("AktionsKnopf"), HorizontalAlignment = HorizontalAlignment.Left };
+        hinzu.Click += (_, _) =>
+        {
+            if (!Ipv4.Versuchen(netz.Text, out var netzIp) || !int.TryParse(praefix.Text.Trim(), out var p) || !Ipv4.IstGueltigesPraefix(p) || !Ipv4.Versuchen(hop.Text, out _))
+            {
+                Status("Die Route braucht eine IPv4-Adresse, ein Präfix von 0 bis 32 und einen nächsten Hop.");
+                return;
+            }
+            geraet.Routen.Add(new Route { Netz = Ipv4.Netz(netzIp, p).Text, Praefix = p, NaechsterHop = hop.Text.Trim() });
+            Merken();
+            SimulationVeraltet("Eine statische Route wurde ergänzt.");
+            ZeigeEigenschaften();
+        };
+        EigenschaftHost.Children.Add(hinzu);
+        EigenschaftHost.Children.Add(Info("Der nächste Hop muss in 0.1.0 direkt an einem Interface dieses Routers erreichbar sein. NAT und Zugriffslisten gibt es nicht."));
+    }
+
+    void Adressfelder(Schnittstelle port, bool mitGateway)
+    {
+        EigenschaftHost.Children.Add(Beschriftung("IPv4"));
+        var ip = Feld(port.Ipv4);
+        ip.LostFocus += (_, _) =>
+        {
+            var text = ip.Text.Trim();
+            if (text.Length == 0)
+            {
+                if (port.Ipv4.Length == 0) return;
+                port.Ipv4 = "";
+                AdresseNeu();
+                return;
+            }
+            if (!Ipv4.Versuchen(text, out var adresse))
+            {
+                Status("Keine gültige IPv4-Adresse. Führende Nullen sind ungültig.");
+                ip.Text = port.Ipv4;
+                return;
+            }
+            if (port.Ipv4 == adresse.Text) return;
+            port.Ipv4 = adresse.Text;
+            AdresseNeu();
+        };
+        EigenschaftHost.Children.Add(ip);
+        EigenschaftHost.Children.Add(Beschriftung("Subnetzmaske"));
+        var maske = Feld(Ipv4.MaskenText(port.Praefix));
+        EigenschaftHost.Children.Add(Beschriftung("Präfix"));
+        var praefix = Feld(port.Praefix.ToString());
+        maske.LostFocus += (_, _) =>
+        {
+            if (!PraefixAusMaske(maske.Text.Trim(), out var p))
+            {
+                Status("Die Maske muss aus geschlossenen Eins-Bits bestehen.");
+                maske.Text = Ipv4.MaskenText(port.Praefix);
+                return;
+            }
+            if (p == port.Praefix) return;
+            port.Praefix = p;
+            praefix.Text = p.ToString();
+            AdresseNeu();
+        };
+        praefix.LostFocus += (_, _) =>
+        {
+            if (!int.TryParse(praefix.Text.Trim(), out var p) || !Ipv4.IstGueltigesPraefix(p))
+            {
+                Status("Das Präfix liegt zwischen 0 und 32.");
+                praefix.Text = port.Praefix.ToString();
+                return;
+            }
+            if (p == port.Praefix) return;
+            port.Praefix = p;
+            maske.Text = Ipv4.MaskenText(p);
+            AdresseNeu();
+        };
+        EigenschaftHost.Children.Add(maske);
+        EigenschaftHost.Children.Add(praefix);
+        if (!mitGateway) return;
+        EigenschaftHost.Children.Add(Beschriftung("Standardgateway"));
+        var gateway = Feld(port.Gateway);
+        gateway.LostFocus += (_, _) =>
+        {
+            var text = gateway.Text.Trim();
+            if (text.Length == 0)
+            {
+                if (port.Gateway.Length == 0) return;
+                port.Gateway = "";
+                AdresseNeu();
+                return;
+            }
+            if (!Ipv4.Versuchen(text, out var ziel))
+            {
+                Status("Das Gateway ist keine gültige IPv4-Adresse.");
+                gateway.Text = port.Gateway;
+                return;
+            }
+            if (port.Gateway == ziel.Text) return;
+            port.Gateway = ziel.Text;
+            AdresseNeu();
+        };
+        EigenschaftHost.Children.Add(gateway);
+    }
+
+    void AdresseNeu()
+    {
+        Merken();
+        zustand.Leeren();
+        ZeichneAlles();
+        SimulationVeraltet("Die Adressierung hat sich geändert. Der ARP-Cache ist leer.");
+        Dispatcher.BeginInvoke(ZeigeEigenschaften);
+    }
+
+    void SchnittstelleAktiv(Schnittstelle port, bool aktiv)
+    {
+        if (port.Aktiv == aktiv) return;
+        port.Aktiv = aktiv;
+        Merken();
+        zustand.Leeren();
+        SimulationVeraltet(port.Name + (aktiv ? " ist wieder aktiv." : " ist deaktiviert."));
+        ZeigeEigenschaften();
+    }
+
+    string Gegenstelle(Kabel kabel, string geraetId)
+    {
+        var (anderes, port) = kabel.AndereSeite(geraetId);
+        return (projekt.Finde(anderes)?.Name ?? anderes) + " " + port;
+    }
+
+    static string ZustandText(KabelZustand wert) => wert switch
+    {
+        KabelZustand.Aktiv => "Aktiv",
+        KabelZustand.Initialisiert => "Wird initialisiert",
+        KabelZustand.Unterbrochen => "Unterbrochen",
+        _ => "Deaktiviert"
+    };
+
+    static bool PraefixAusMaske(string text, out int praefix)
+    {
+        praefix = 0;
+        if (!Ipv4.Versuchen(text, out var maske)) return false;
+        var nullen = false;
+        var anzahl = 0;
+        for (var i = 31; i >= 0; i--)
+        {
+            var bit = (maske.Wert >> i) & 1;
+            if (bit == 1)
+            {
+                if (nullen) return false;
+                anzahl++;
+            }
+            else nullen = true;
+        }
+        praefix = anzahl;
+        return true;
+    }
+
+    void AktualisiereGeraeteWahl()
+    {
+        var terminal = (TerminalGeraet.SelectedItem as ComboBoxItem)?.Tag as string;
+        var ping = (PingQuelle.SelectedItem as ComboBoxItem)?.Tag as string;
+        TerminalGeraet.Items.Clear();
+        PingQuelle.Items.Clear();
+        foreach (var geraet in projekt.Geraete)
+        {
+            TerminalGeraet.Items.Add(new ComboBoxItem { Content = geraet.Name, Tag = geraet.Id });
+            if (geraet.IstEndgeraet || geraet.IstRouter)
+                PingQuelle.Items.Add(new ComboBoxItem { Content = geraet.Name, Tag = geraet.Id });
+        }
+        Waehle(TerminalGeraet, terminal);
+        Waehle(PingQuelle, ping);
+        if (PingQuelle.SelectedIndex < 0 && PingQuelle.Items.Count > 0) PingQuelle.SelectedIndex = 0;
+        if (TerminalGeraet.SelectedIndex < 0 && TerminalGeraet.Items.Count > 0) TerminalGeraet.SelectedIndex = 0;
+        AktualisiereSimulation();
+    }
+
+    static void Waehle(ComboBox box, string? id)
+    {
+        if (id == null) return;
+        foreach (ComboBoxItem eintrag in box.Items)
+        {
+            if ((string)eintrag.Tag == id)
+            {
+                box.SelectedItem = eintrag;
+                return;
+            }
+        }
+    }
+
+    void WaehleQuelle(string id)
+    {
+        Waehle(PingQuelle, id);
+        Waehle(TerminalGeraet, id);
+    }
+
+    void Start_Click(object sender, RoutedEventArgs e)
+    {
+        if (pause && letzteSchritte.Count > 0)
+        {
+            spielt = true;
+            pause = false;
+            spielTimer.Interval = SpielIntervall();
+            spielTimer.Start();
+            SimZustand.Text = "Wiedergabe";
+            AktualisiereSimulation();
+            return;
+        }
+        StarteBerechnung(animationAn);
+    }
+
+    void StarteBerechnung(bool abspielen)
+    {
+        if (!BerechnePing()) return;
+        if (!abspielen || letzteSchritte.Count == 0)
+        {
+            ZeigeAlleSchritte();
+            return;
+        }
+        spielIndex = 0;
+        spielt = true;
+        pause = false;
+        spielTimer.Interval = SpielIntervall();
+        spielTimer.Start();
+        SimZustand.Text = "Wiedergabe";
+        AktualisiereSimulation();
+    }
+
+    bool BerechnePing()
+    {
+        if (PingQuelle.SelectedItem is not ComboBoxItem quelle) return false;
+        var ziel = ZielBox.Text.Trim();
+        if (!Ipv4.Versuchen(ziel, out _))
+        {
+            Status("Das Ziel ist keine gültige IPv4-Adresse.");
+            return false;
+        }
+        letzterPing = Simulator.Ping(projekt, zustand, (string)quelle.Tag, ziel);
+        letzteSchritte = letzterPing.Schritte;
+        FuellenSpur(letzteSchritte);
+        ZeigePingErgebnis(letzterPing);
+        if (letzterPing.Erfolgreich)
+        {
+            pingErfolge++;
+            SchalteErfolg("erster-ping", "Erster erfolgreicher Ping");
+            if (letzterPing.Schritte.Any(s => projekt.Finde(s.GeraetId)?.IstRouter == true))
+                SchalteErfolg("ping-router", "Erster Ping über einen Router");
+            SpeichereFortschritt();
+        }
+        ZeigeEigenschaften();
+        return true;
+    }
+
+    void ZeigeAlleSchritte()
+    {
+        spielt = false;
+        pause = false;
+        spielTimer.Stop();
+        var index = -1;
+        for (var i = SpurListe.Items.Count - 1; i >= 0; i--)
+        {
+            if (SpurListe.Items[i] is ListBoxItem eintrag && eintrag.Tag is Schritt schritt && !schritt.Verworfen)
+            {
+                index = i;
+                break;
+            }
+        }
+        if (index < 0 && SpurListe.Items.Count > 0) index = SpurListe.Items.Count - 1;
+        if (index >= 0) SpurListe.SelectedIndex = index;
+        SimZustand.Text = "Bereit";
+        AktualisiereSimulation();
+    }
+
+    void SpielTick()
+    {
+        if (!spielt) return;
+        if (spielIndex >= letzteSchritte.Count)
+        {
+            StoppeWiedergabe(leer: false);
+            ZeigeAlleSchritte();
+            return;
+        }
+        ZeigeLaufendenSchritt(letzteSchritte[spielIndex]);
+        spielIndex++;
+    }
+
+    void ZeigeLaufendenSchritt(Schritt schritt)
+    {
+        var index = schritt.Reihenfolge - 1;
+        if (index >= 0 && index < SpurListe.Items.Count)
+        {
+            SpurListe.SelectedIndex = index;
+            SpurListe.ScrollIntoView(SpurListe.SelectedItem);
+        }
+        ZeigeSchrittDetail(schritt);
+        if (animationAn) AnimierPunkt(schritt);
+        if (schritt.Verworfen && !string.IsNullOrEmpty(schritt.Grund))
+            Status("Verworfen an " + schritt.GeraetName + ": " + schritt.Grund);
+    }
+
+    void AnimierPunkt(Schritt schritt)
+    {
+        if (schritt.VonGeraetId == null || schritt.NachGeraetId == null)
+        {
+            if (paketPunkt != null) paketPunkt.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var von = projekt.Finde(schritt.VonGeraetId);
+        var nach = projekt.Finde(schritt.NachGeraetId);
+        if (von == null || nach == null) return;
+        if (paketPunkt == null)
+        {
+            paketPunkt = new Ellipse { Width = 14, Height = 14, IsHitTestVisible = false };
+            Welt.Children.Add(paketPunkt);
+        }
+        paketPunkt.Visibility = Visibility.Visible;
+        paketPunkt.Fill = schritt.Protokoll.Contains("ARP", StringComparison.OrdinalIgnoreCase) ? (Brush)FindResource("Warn") : (Brush)FindResource("Ok");
+        var x1 = von.X + KartenBreite / 2;
+        var y1 = von.Y + KartenHoehe / 2;
+        var x2 = nach.X + KartenBreite / 2;
+        var y2 = nach.Y + KartenHoehe / 2;
+        var dauer = TimeSpan.FromMilliseconds(Math.Max(80, SpielIntervall().TotalMilliseconds - 40));
+        paketPunkt.BeginAnimation(Canvas.LeftProperty, new DoubleAnimation(x1, x2, dauer));
+        paketPunkt.BeginAnimation(Canvas.TopProperty, new DoubleAnimation(y1, y2, dauer));
+    }
+
+    TimeSpan SpielIntervall() => TimeSpan.FromMilliseconds(1100 / Math.Max(1, Tempo.Value));
+
+    void Pause_Click(object sender, RoutedEventArgs e)
+    {
+        if (!spielt) return;
+        spielt = false;
+        pause = true;
+        spielTimer.Stop();
+        SimZustand.Text = "Pause";
+        AktualisiereSimulation();
+    }
+
+    void Stopp_Click(object sender, RoutedEventArgs e) => StoppeWiedergabe(leer: false);
+
+    void StoppeWiedergabe(bool leer)
+    {
+        spielt = false;
+        pause = false;
+        spielTimer.Stop();
+        if (paketPunkt != null) paketPunkt.Visibility = Visibility.Collapsed;
+        if (leer)
+        {
+            letzterPing = null;
+            letzteSchritte = Array.Empty<Schritt>();
+            SpurListe.Items.Clear();
+            ErgebnisText.Text = "Noch kein Ping.";
+            PaketText.Text = "";
+        }
+        SimZustand.Text = "Bereit";
+        AktualisiereSimulation();
+    }
+
+    void Schritt_Click(object sender, RoutedEventArgs e)
+    {
+        if (letzteSchritte.Count == 0 && !BerechnePing()) return;
+        spielt = false;
+        pause = true;
+        spielTimer.Stop();
+        if (spielIndex >= letzteSchritte.Count) return;
+        ZeigeLaufendenSchritt(letzteSchritte[spielIndex]);
+        spielIndex++;
+        if (spielIndex >= letzteSchritte.Count) pause = false;
+        SimZustand.Text = pause ? "Pause" : "Bereit";
+        AktualisiereSimulation();
+    }
+
+    void Reset_Click(object sender, RoutedEventArgs e)
+    {
+        zustand.Leeren();
+        StoppeWiedergabe(leer: true);
+        ZeigeEigenschaften();
+        Status("ARP-Cache und MAC-Tabellen sind leer. Die Konfiguration bleibt.");
+    }
+
+    void Ziel_TextChanged(object sender, TextChangedEventArgs e) => AktualisiereSimulation();
+
+    void Tempo_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (spielTimer == null) return;
+        spielTimer.Interval = SpielIntervall();
+    }
+
+    void AktualisiereSimulation()
+    {
+        if (!IsLoaded) return;
+        var zielOk = Ipv4.Versuchen(ZielBox.Text, out _);
+        StartKnopf.IsEnabled = zielOk && PingQuelle.SelectedItem != null && !spielt;
+        StoppKnopf.IsEnabled = spielt || pause;
+        PauseKnopf.IsEnabled = spielt;
+        SchrittKnopf.IsEnabled = !spielt && (pause || letzteSchritte.Count == 0 && zielOk && PingQuelle.SelectedItem != null);
+        ResetKnopf.IsEnabled = zustand.Arp.Count > 0 || zustand.MacTabellen.Count > 0 || letzteSchritte.Count > 0;
+        StoppKnopf.ToolTip = StoppKnopf.IsEnabled
+            ? "Beendet die Wiedergabe."
+            : "Es läuft keine Wiedergabe. Der Ping wird sofort berechnet.";
+    }
+
+    void SimulationVeraltet(string text)
+    {
+        if (letzteSchritte.Count == 0 && letzterPing == null) return;
+        StoppeWiedergabe(leer: true);
+        Status(text);
+    }
+
+    void FuellenSpur(IReadOnlyList<Schritt> schritte)
+    {
+        SpurListe.Items.Clear();
+        foreach (var schritt in schritte)
+        {
+            SpurListe.Items.Add(new ListBoxItem
+            {
+                Content = new TextBlock
+                {
+                    Text = schritt.Reihenfolge + "  " + schritt.GeraetName + ": " + schritt.Text,
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = schritt.Verworfen ? (Brush)FindResource("Fehler") : (Brush)FindResource("Text")
+                },
+                Tag = schritt
+            });
+        }
+    }
+
+    void Spur_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (SpurListe.SelectedItem is ListBoxItem eintrag && eintrag.Tag is Schritt schritt)
+            ZeigeSchrittDetail(schritt);
+    }
+
+    void ZeigeSchrittDetail(Schritt schritt)
+    {
+        var zeilen = new List<string> { schritt.GeraetName, schritt.Text };
+        if (schritt.Verworfen) zeilen.Add("Verworfen: " + (schritt.Grund ?? schritt.Text));
+        var paket = schritt.Paket;
+        if (paket == null)
+        {
+            PaketText.Text = string.Join(Environment.NewLine, zeilen);
+            return;
+        }
+        zeilen.Add("Protokoll: " + paket.Protokoll);
+        if (!string.IsNullOrEmpty(paket.QuellIp)) zeilen.Add("Quelladresse: " + paket.QuellIp);
+        if (!string.IsNullOrEmpty(paket.ZielIp)) zeilen.Add("Zieladresse: " + paket.ZielIp);
+        if (!string.IsNullOrEmpty(paket.QuellMac)) zeilen.Add("Quell-MAC: " + paket.QuellMac);
+        if (!string.IsNullOrEmpty(paket.ZielMac)) zeilen.Add("Ziel-MAC: " + paket.ZielMac);
+        if (paket.QuellPort != null) zeilen.Add("Quellport: " + paket.QuellPort);
+        if (paket.ZielPort != null) zeilen.Add("Zielport: " + paket.ZielPort);
+        if (paket.Ttl != null) zeilen.Add("TTL: " + paket.Ttl);
+        zeilen.Add("Größe: " + paket.Groesse + " Byte, didaktisch angesetzt");
+        if (paket.Vlan != null) zeilen.Add("VLAN-ID: " + paket.Vlan);
+        zeilen.Add("Header: " + paket.Header);
+        PaketText.Text = string.Join(Environment.NewLine, zeilen);
+    }
+
+    void ZeigePingErgebnis(PingErgebnis ergebnis)
+    {
+        var geraete = string.Join(", ", ergebnis.Schritte.Select(s => s.GeraetName).Distinct());
+        ErgebnisText.Text = (ergebnis.Erfolgreich ? "Verbindung erfolgreich" : "Verbindung fehlgeschlagen")
+            + Environment.NewLine + "Gesendet " + ergebnis.Gesendet + ", empfangen " + ergebnis.Empfangen
+            + ", Verlust " + ergebnis.VerlustProzent + " %, Simulationszeit " + ergebnis.LaufzeitMs + " ms."
+            + (geraete.Length == 0 ? "" : Environment.NewLine + "Durchlaufen: " + geraete)
+            + (string.IsNullOrEmpty(ergebnis.Detail) ? "" : Environment.NewLine + ergebnis.Detail);
+        var konflikte = Simulator.Konflikte(projekt);
+        if (konflikte.Count > 0)
+            ErgebnisText.Text += Environment.NewLine + string.Join(Environment.NewLine, konflikte);
+        ErgebnisText.Foreground = ergebnis.Erfolgreich ? (Brush)FindResource("Ok") : (Brush)FindResource("Fehler");
+    }
+
+    void TerminalSenden_Click(object sender, RoutedEventArgs e) => TerminalAusfuehren();
+
+    void TerminalEingabe_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            TerminalAusfuehren();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Tab)
+        {
+            Vervollstaendigen();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Up && befehlVerlauf.Count > 0)
+        {
+            if (verlaufZeiger < 0) verlaufZeiger = befehlVerlauf.Count;
+            verlaufZeiger = Math.Max(0, verlaufZeiger - 1);
+            TerminalEingabe.Text = befehlVerlauf[verlaufZeiger];
+            TerminalEingabe.CaretIndex = TerminalEingabe.Text.Length;
+            e.Handled = true;
+        }
+    }
+
+    void Vervollstaendigen()
+    {
+        var wort = TerminalEingabe.Text.Trim();
+        string[] befehle = ["ping", "tracert", "traceroute", "ipconfig", "arp -a", "route print", "ip addr", "ip route", "netstat", "nslookup", "hilfe"];
+        var treffer = befehle.Where(b => b.StartsWith(wort, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (treffer.Count == 1) TerminalEingabe.Text = treffer[0] + " ";
+        else if (treffer.Count > 1) TerminalAusgabe.AppendText(string.Join("   ", treffer) + Environment.NewLine);
+        TerminalEingabe.CaretIndex = TerminalEingabe.Text.Length;
+    }
+
+    void TerminalAusfuehren()
+    {
+        if (TerminalGeraet.SelectedItem is not ComboBoxItem geraet)
+        {
+            Status("Wähle das Gerät, dessen Terminal du benutzt.");
+            return;
+        }
+        var zeile = TerminalEingabe.Text.Trim();
+        if (zeile.Length == 0) return;
+        befehlVerlauf.Add(zeile);
+        verlaufZeiger = -1;
+        TerminalEingabe.Clear();
+        var antwort = Terminal.Ausfuehren(projekt, zustand, (string)geraet.Tag, zeile);
+        TerminalAusgabe.AppendText(((ComboBoxItem)TerminalGeraet.SelectedItem).Content + "> " + zeile + Environment.NewLine + antwort.Text + Environment.NewLine);
+        TerminalAusgabe.ScrollToEnd();
+        if (antwort.Ping != null)
+        {
+            letzterPing = antwort.Ping;
+            letzteSchritte = antwort.Ping.Schritte;
+            FuellenSpur(letzteSchritte);
+            ZeigePingErgebnis(antwort.Ping);
+            ZeigeAlleSchritte();
+            if (antwort.Ping.Erfolgreich) SchalteErfolg("erster-ping", "Erster erfolgreicher Ping");
+        }
+        else if (antwort.Tracert != null)
+        {
+            letzteSchritte = antwort.Tracert.Schritte;
+            FuellenSpur(letzteSchritte);
+            ErgebnisText.Text = string.Join(Environment.NewLine, antwort.Tracert.Zeilen);
+            ErgebnisText.Foreground = (Brush)FindResource("Text");
+            ZeigeAlleSchritte();
+        }
+        ZeichneAlles();
+        ZeigeEigenschaften();
+    }
+
+    void LoeschenAuswahl()
+    {
+        if (kabelAuswahl != null)
+        {
+            projekt.Kabel.RemoveAll(k => k.Id == kabelAuswahl);
+            kabelAuswahl = null;
+            Merken();
+            ZeichneAlles();
+            ZeigeEigenschaften();
+            SimulationVeraltet("Eine Verbindung wurde gelöscht.");
+            return;
+        }
+        if (auswahl.Count == 0) return;
+        foreach (var id in auswahl.ToList()) projekt.Entfernen(id);
+        auswahl.Clear();
+        Merken();
+        ZeichneAlles();
+        AktualisiereGeraeteWahl();
+        ZeigeEigenschaften();
+        SimulationVeraltet("Geräte wurden entfernt.");
+    }
+
+    void Kopieren()
+    {
+        if (auswahl.Count == 0) return;
+        foreach (var id in auswahl.ToList())
+        {
+            var quelle = projekt.Finde(id);
+            if (quelle != null) projekt.Klonen(quelle);
+        }
+        Merken();
+        ZeichneAlles();
+        Status("Kopie angelegt. Verbindungen werden nicht mitkopiert, die Adressen schon. Prüfe Adresskonflikte.");
+    }
+
+    void Anordnen()
+    {
+        var index = 0;
+        foreach (var geraet in projekt.Geraete)
+        {
+            geraet.X = 48 + (index % 5) * 220;
+            geraet.Y = 48 + (index / 5) * 170;
+            index++;
+        }
+        Merken();
+        ZeichneAlles();
+    }
+
+    void NeuesProjekt()
+    {
+        if (!DarfErsetzen()) return;
+        SetzeProjekt(new Projekt { Name = "Neues Netzwerk" }, null, true);
+        Status("Leeres Projekt.");
+    }
+
+    void BeispielLaden()
+    {
+        if (!DarfErsetzen()) return;
+        SetzeProjekt(Beispiel.Firmennetz(), null, true);
+        ZielBox.Text = "192.168.20.10";
+        Status("Firmennetz geladen: 192.168.10.0/24 und 192.168.20.0/24.");
+    }
+
+    bool DarfErsetzen()
+    {
+        if (selbsttest || !geaendert) return true;
+        return MessageBox.Show(this, "Das aktuelle Projekt wird ersetzt. Die automatische Sicherung bleibt erhalten.", "NetLab", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+    }
+
+    void SpeichernDialog(bool immerFragen)
+    {
+        var pfad = dateiPfad;
+        if (immerFragen || string.IsNullOrEmpty(pfad))
+        {
+            var dialog = new SaveFileDialog { Filter = "NetLab-Projekt (*.netlab)|*.netlab", FileName = projekt.Name + ".netlab", DefaultExt = ".netlab" };
+            if (dialog.ShowDialog(this) != true) return;
+            pfad = dialog.FileName;
+        }
+        var json = ProjektDatei.Speichern(projekt);
+        File.WriteAllText(pfad, json);
+        dateiPfad = pfad;
+        geaendert = false;
+        MerkeDatei(pfad);
+        SichereVersion(json);
+        Status("Gespeichert: " + pfad);
+    }
+
+    void OeffnenDialog()
+    {
+        var dialog = new OpenFileDialog { Filter = "NetLab-Projekt (*.netlab)|*.netlab" };
+        if (dialog.ShowDialog(this) != true) return;
+        OeffneDatei(dialog.FileName);
+    }
+
+    void OeffneDatei(string pfad)
+    {
+        try
+        {
+            if (!DarfErsetzen()) return;
+            var geladen = ProjektDatei.Laden(File.ReadAllText(pfad));
+            SetzeProjekt(geladen, pfad, true);
+            MerkeDatei(pfad);
+            Status("Geöffnet: " + pfad);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "NetLab");
+        }
+    }
+
+    void MerkeDatei(string pfad)
+    {
+        letzteDateien.RemoveAll(d => d.Equals(pfad, StringComparison.OrdinalIgnoreCase));
+        letzteDateien.Insert(0, pfad);
+    }
+
+    void SichereVersion(string json)
+    {
+        var ordner = IoPath.Combine(DatenOrdner(), "versionen");
+        Directory.CreateDirectory(ordner);
+        File.WriteAllText(IoPath.Combine(ordner, DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".netlab"), json);
+        foreach (var alt in new DirectoryInfo(ordner).GetFiles("*.netlab").OrderByDescending(d => d.Name).Skip(12))
+            alt.Delete();
+    }
+
+    void Duplizieren()
+    {
+        var kopie = ProjektDatei.Laden(ProjektDatei.Speichern(projekt));
+        kopie.Name = projekt.Name + " Kopie";
+        SetzeProjekt(kopie, null, true);
+        Status("Kopie im Arbeitsspeicher. Speichern legt eine neue Datei an.");
+    }
+
+    void ExportPng()
+    {
+        var dialog = new SaveFileDialog { Filter = "PNG (*.png)|*.png", FileName = projekt.Name + ".png" };
+        if (dialog.ShowDialog(this) != true) return;
+        Welt.UpdateLayout();
+        var breite = Math.Max(1, (int)Welt.Width);
+        var hoehe = Math.Max(1, (int)Welt.Height);
+        var bild = new RenderTargetBitmap(breite, hoehe, 96, 96, PixelFormats.Pbgra32);
+        bild.Render(Welt);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bild));
+        using var stream = File.Create(dialog.FileName);
+        encoder.Save(stream);
+        Status("PNG geschrieben.");
+    }
+
+    void ExportSvg()
+    {
+        var dialog = new SaveFileDialog { Filter = "SVG (*.svg)|*.svg", FileName = projekt.Name + ".svg" };
+        if (dialog.ShowDialog(this) != true) return;
+        File.WriteAllText(dialog.FileName, Svg());
+        Status("SVG geschrieben.");
+    }
+
+    string Svg()
+    {
+        var text = new System.Text.StringBuilder();
+        text.AppendLine("""<?xml version="1.0" encoding="UTF-8"?>""");
+        text.AppendLine("""<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1600" viewBox="0 0 2400 1600">""");
+        text.AppendLine("""<rect width="2400" height="1600" fill="#0B1620"/>""");
+        foreach (var kabel in projekt.Kabel)
+        {
+            var a = projekt.Finde(kabel.GeraetA);
+            var b = projekt.Finde(kabel.GeraetB);
+            if (a == null || b == null) continue;
+            var farbe = kabel.Zustand switch
+            {
+                KabelZustand.Aktiv => "#22C55E",
+                KabelZustand.Unterbrochen => "#EF4444",
+                KabelZustand.Initialisiert => "#F59E0B",
+                _ => "#8A9DAF"
+            };
+            text.AppendLine($"<line x1=\"{a.X + KartenBreite / 2}\" y1=\"{a.Y + KartenHoehe / 2}\" x2=\"{b.X + KartenBreite / 2}\" y2=\"{b.Y + KartenHoehe / 2}\" stroke=\"{farbe}\" stroke-width=\"2\"/>");
+        }
+        foreach (var geraet in projekt.Geraete)
+        {
+            text.AppendLine($"<rect x=\"{geraet.X}\" y=\"{geraet.Y}\" width=\"{KartenBreite}\" height=\"{KartenHoehe}\" rx=\"10\" fill=\"#132431\" stroke=\"#1E3A4C\"/>");
+            text.AppendLine($"<text x=\"{geraet.X + 12}\" y=\"{geraet.Y + 32}\" fill=\"#E8F1F7\" font-family=\"Segoe UI\" font-size=\"16\">{Xml(geraet.Name)}</text>");
+            text.AppendLine($"<text x=\"{geraet.X + 12}\" y=\"{geraet.Y + 52}\" fill=\"#8A9DAF\" font-family=\"Segoe UI\" font-size=\"12\">{Xml(Untertitel(geraet))}</text>");
+        }
+        text.AppendLine("</svg>");
+        return text.ToString();
+    }
+
+    static string Xml(string wert) => wert.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
+
+    void VorschauTaste(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            SpeichernDialog(false);
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.O && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            OeffnenDialog();
+            e.Handled = true;
+            return;
+        }
+        if (Keyboard.FocusedElement is TextBox) return;
+        if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control) { Rueckgaengig(); e.Handled = true; }
+        else if (e.Key == Key.Y && Keyboard.Modifiers == ModifierKeys.Control) { Wiederholen(); e.Handled = true; }
+        else if (e.Key == Key.Delete) { LoeschenAuswahl(); e.Handled = true; }
+        else if (e.Key == Key.C && Keyboard.Modifiers == ModifierKeys.Control) { Kopieren(); e.Handled = true; }
+        else if (e.Key == Key.Escape) { verbindenAktiv = false; verbindenVon = null; MarkiereWerkzeug(); Status("Verbinden beendet."); e.Handled = true; }
+        else if (e.Key == Key.A && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            auswahl.Clear();
+            foreach (var geraet in projekt.Geraete) auswahl.Add(geraet.Id);
+            ZeichneAlles();
+            e.Handled = true;
+        }
+    }
+
+    void Titel_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2) Max_Click(sender, e);
+        else if (e.LeftButton == MouseButtonState.Pressed) DragMove();
+    }
+
+    void Min_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    void Max_Click(object sender, RoutedEventArgs e)
+        => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    void Schliessen_Click(object sender, RoutedEventArgs e) => Close();
+
+    void Nav_Click(object sender, RoutedEventArgs e) => ZeigeBereich((string)((Button)sender).Tag);
+
+    void ZeigeBereich(string name)
+    {
+        bereich = name;
+        BereichWerkstatt.Visibility = name == "werkstatt" ? Visibility.Visible : Visibility.Collapsed;
+        BereichLernpfad.Visibility = name == "lernpfad" ? Visibility.Visible : Visibility.Collapsed;
+        BereichAufgaben.Visibility = name == "aufgaben" ? Visibility.Visible : Visibility.Collapsed;
+        BereichProjekte.Visibility = name == "projekte" ? Visibility.Visible : Visibility.Collapsed;
+        BereichWissen.Visibility = name == "wissen" ? Visibility.Visible : Visibility.Collapsed;
+        BereichErfolge.Visibility = name == "erfolge" ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var knopf in new[] { NavLernpfad, NavWerkstatt, NavAufgaben, NavProjekte, NavWissen, NavErfolge })
+        {
+            var aktiv = (string)knopf.Tag == name;
+            knopf.Foreground = (Brush)FindResource(aktiv ? "Akzent" : "Gedimmt");
+            knopf.Background = aktiv ? new SolidColorBrush(Color.FromArgb(36, 0, 217, 223)) : Brushes.Transparent;
+        }
+        if (name == "lernpfad") BaueLernpfad();
+        if (name == "aufgaben") BaueAufgaben();
+        if (name == "projekte") BaueProjekte();
+        if (name == "wissen") BaueWissen();
+        if (name == "erfolge") BaueErfolge();
+    }
+
+    void LinksKlappen_Click(object sender, RoutedEventArgs e)
+        => SpalteLinks.Width = new GridLength(SpalteLinks.Width.Value < 40 ? 232 : 0);
+
+    void RechtsKlappen_Click(object sender, RoutedEventArgs e)
+        => SpalteRechts.Width = new GridLength(SpalteRechts.Width.Value < 40 ? 320 : 0);
+
+    void Auswahl_Click(object sender, RoutedEventArgs e)
+    {
+        verbindenAktiv = false;
+        verbindenVon = null;
+        MarkiereWerkzeug();
+        ZeichneAlles();
+    }
+
+    void Verbinden_Click(object sender, RoutedEventArgs e)
+    {
+        verbindenAktiv = !verbindenAktiv;
+        verbindenVon = null;
+        MarkiereWerkzeug();
+        ZeichneAlles();
+        Status(verbindenAktiv ? "Verbinden: klicke den ersten Anschluss, dann den zweiten." : "Auswahl.");
+    }
+
+    void MarkiereWerkzeug()
+    {
+        AuswahlKnopf.Background = verbindenAktiv ? new SolidColorBrush(Color.FromRgb(0x17, 0x32, 0x46)) : (Brush)FindResource("Akzent");
+        AuswahlKnopf.Foreground = verbindenAktiv ? (Brush)FindResource("Text") : new SolidColorBrush(Color.FromRgb(0x08, 0x0F, 0x17));
+        VerbindenKnopf.Background = verbindenAktiv ? (Brush)FindResource("Akzent") : new SolidColorBrush(Color.FromRgb(0x17, 0x32, 0x46));
+        VerbindenKnopf.Foreground = verbindenAktiv ? new SolidColorBrush(Color.FromRgb(0x08, 0x0F, 0x17)) : (Brush)FindResource("Text");
+    }
+
+    void Rueck_Click(object sender, RoutedEventArgs e) => Rueckgaengig();
+    void Vor_Click(object sender, RoutedEventArgs e) => Wiederholen();
+    void Loeschen_Click(object sender, RoutedEventArgs e) => LoeschenAuswahl();
+    void Anordnen_Click(object sender, RoutedEventArgs e) => Anordnen();
+
+    void Raster_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        rasterAn = RasterKasten.IsChecked == true;
+        Welt.RasterAktiv = rasterAn;
+        Welt.InvalidateVisual();
+    }
+
+    void Animation_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        animationAn = AnimationKasten.IsChecked == true;
+        if (!animationAn && spielt) ZeigeAlleSchritte();
+    }
+
+    void Status(string text) => StatusText.Text = text;
+
+    void Hinweis(string text)
+    {
+        hinweise.Insert(0, DateTime.Now.ToString("HH:mm") + "  " + text);
+        if (hinweise.Count > 30) hinweise.RemoveAt(hinweise.Count - 1);
+    }
+
+    static TextBlock Beschriftung(string text) => new() { Text = text, Foreground = (Brush)Application.Current.FindResource("Gedimmt"), FontSize = 12, Margin = new Thickness(0, 8, 0, 0) };
+
+    static TextBlock Info(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2) };
+
+    static TextBox Feld(string text) => new() { Text = text, Margin = new Thickness(0, 2, 0, 4) };
+
+    static SolidColorBrush Hex(string farbe)
+    {
+        var pinsel = (SolidColorBrush)new BrushConverter().ConvertFromString(farbe)!;
+        pinsel.Freeze();
+        return pinsel;
+    }
+}

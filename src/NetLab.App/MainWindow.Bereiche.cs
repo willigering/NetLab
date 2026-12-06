@@ -1,0 +1,732 @@
+using System.Net.Http;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using NetLab.Engine;
+
+namespace NetLab;
+
+public partial class MainWindow
+{
+    string? offeneLektion = "l1";
+    string? aufgabeIp;
+    int aufgabePraefix;
+    SubnetzRechnung? letzteRechnung;
+    string vlsmNetz = "";
+    int vlsmPraefix = 24;
+    long[] vlsmBedarf = [];
+
+    void SchalteErfolg(string id, string titel)
+    {
+        if (!freigeschalteteErfolge.Add(id)) return;
+        Hinweis("Erfolg: " + titel);
+        Status("Erfolg: " + titel);
+        SpeichereFortschritt();
+    }
+
+    void BaueLernpfad()
+    {
+        LernpfadHost.Children.Clear();
+        var gesamt = Lernen.Lektionen.Count;
+        var erledigt = Lernen.Lektionen.Count(l => geloesteLektionen.Contains(l.Id));
+        LernpfadHost.Children.Add(Ueberschrift("Lernpfad"));
+        LernpfadHost.Children.Add(Info(erledigt + " von " + gesamt + " Lektionen erledigt. Eine Lektion zählt, wenn beide Fragen stimmen."));
+        var fortschritt = new ProgressBar { Minimum = 0, Maximum = gesamt, Value = erledigt, Height = 8, Margin = new Thickness(0, 8, 0, 14) };
+        LernpfadHost.Children.Add(fortschritt);
+        string? stufe = null;
+        foreach (var lektion in Lernen.Lektionen)
+        {
+            if (stufe != lektion.StufeName)
+            {
+                stufe = lektion.StufeName;
+                LernpfadHost.Children.Add(Beschriftung("Stufe " + lektion.Stufe + " · " + lektion.StufeName));
+            }
+            var offen = lektion.Id == offeneLektion;
+            var knopf = new Button
+            {
+                Content = (geloesteLektionen.Contains(lektion.Id) ? "Erledigt  " : "Offen    ") + lektion.Titel,
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+                Style = (Style)FindResource("AktionsKnopf"),
+                Margin = new Thickness(0, 4, 0, 0)
+            };
+            var id = lektion.Id;
+            knopf.Click += (_, _) => { offeneLektion = id; BaueLernpfad(); };
+            LernpfadHost.Children.Add(knopf);
+            if (!offen) continue;
+            var karte = Karte(LernpfadHost);
+            karte.Children.Add(Fliesstext(lektion.Theorie.Trim()));
+            var gruppen = new List<List<RadioButton>>();
+            for (var i = 0; i < lektion.Quiz.Count; i++)
+            {
+                var frage = lektion.Quiz[i];
+                karte.Children.Add(Beschriftung("Frage " + (i + 1)));
+                karte.Children.Add(Fliesstext(frage.Frage));
+                var gruppe = new List<RadioButton>();
+                for (var o = 0; o < frage.Optionen.Count; o++)
+                {
+                    var wahl = new RadioButton { Content = frage.Optionen[o], GroupName = lektion.Id + "-" + i };
+                    gruppe.Add(wahl);
+                    karte.Children.Add(wahl);
+                }
+                gruppen.Add(gruppe);
+            }
+            var auswertung = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+            var pruefen = new Button { Content = "Auswerten", Style = (Style)FindResource("AktionsKnopf"), HorizontalAlignment = HorizontalAlignment.Left };
+            var diese = lektion;
+            pruefen.Click += (_, _) => WerteLektion(diese, gruppen, auswertung);
+            karte.Children.Add(pruefen);
+            karte.Children.Add(auswertung);
+        }
+    }
+
+    void WerteLektion(Lektion lektion, List<List<RadioButton>> gruppen, StackPanel auswertung)
+    {
+        auswertung.Children.Clear();
+        var treffer = 0;
+        for (var i = 0; i < lektion.Quiz.Count; i++)
+        {
+            var gewaehlt = gruppen[i].FindIndex(r => r.IsChecked == true);
+            var richtig = Lernen.AntwortRichtig(lektion.Quiz[i], gewaehlt);
+            if (richtig) treffer++;
+            auswertung.Children.Add(Fliesstext((richtig ? "Richtig. " : "Noch nicht. ") + lektion.Quiz[i].Erklaerung));
+        }
+        if (treffer == lektion.Quiz.Count)
+        {
+            geloesteLektionen.Add(lektion.Id);
+            SchalteErfolg("erste-lektion", "Erste Lektion");
+            if (new[] { "l1", "l2", "l3" }.All(geloesteLektionen.Contains))
+                SchalteErfolg("grundlagen", "Grundlagen abgeschlossen");
+            SpeichereFortschritt();
+            auswertung.Children.Add(Fliesstext("Die Lektion ist erledigt."));
+            BaueLernpfad();
+        }
+        else auswertung.Children.Add(Fliesstext(treffer + " von " + lektion.Quiz.Count + " richtig."));
+    }
+
+    void BaueAufgaben()
+    {
+        AufgabenHost.Children.Clear();
+        AufgabenHost.Children.Add(Ueberschrift("Aufgaben"));
+        AufgabenHost.Children.Add(Info("Die Prüfung akzeptiert jede fachlich passende Topologie. Eine feste Geräteanordnung ist nicht verlangt."));
+        foreach (var szenario in Szenarien.Alle)
+        {
+            var karte = Karte(AufgabenHost);
+            karte.Children.Add(new TextBlock { Text = szenario.Titel, FontWeight = FontWeights.SemiBold });
+            karte.Children.Add(Fliesstext(szenario.Auftrag));
+            var hinweis = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Gedimmt"), Visibility = Visibility.Collapsed, Margin = new Thickness(0, 6, 0, 0) };
+            var zeile = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+            var laden = new Button { Content = "In die Werkstatt", Style = (Style)FindResource("AktionsKnopf") };
+            var pruefen = new Button { Content = "Prüfen", Style = (Style)FindResource("AktionsKnopf") };
+            var tipp = new Button { Content = "Hinweis", Style = (Style)FindResource("AktionsKnopf") };
+            var ergebnis = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
+            var dieses = szenario;
+            laden.Click += (_, _) =>
+            {
+                if (!DarfErsetzen()) return;
+                SetzeProjekt(dieses.Anfang(), null, true);
+                ZeigeBereich("werkstatt");
+                Status(dieses.Titel + " geladen.");
+            };
+            tipp.Click += (_, _) =>
+            {
+                hinweis.Text = dieses.Hinweis;
+                hinweis.Visibility = Visibility.Visible;
+            };
+            pruefen.Click += (_, _) =>
+            {
+                var mangel = dieses.Pruefen(projekt);
+                if (mangel == null)
+                {
+                    ergebnis.Text = "Bestanden. Die geforderte Erreichbarkeit stimmt.";
+                    ergebnis.Foreground = (Brush)FindResource("Ok");
+                    if (freigeschalteteErfolge.Add("aufgabe-" + dieses.Id))
+                    {
+                        aufgabenErfolge++;
+                        SchalteErfolg("erste-aufgabe", "Erste behobene Aufgabe");
+                        if (Szenarien.Alle.All(s => freigeschalteteErfolge.Contains("aufgabe-" + s.Id)))
+                            SchalteErfolg("drei-aufgaben", "Drei Aufgaben gelöst");
+                        SpeichereFortschritt();
+                    }
+                }
+                else
+                {
+                    ergebnis.Text = mangel;
+                    ergebnis.Foreground = (Brush)FindResource("Warn");
+                }
+            };
+            zeile.Children.Add(laden);
+            zeile.Children.Add(pruefen);
+            zeile.Children.Add(tipp);
+            karte.Children.Add(zeile);
+            karte.Children.Add(hinweis);
+            karte.Children.Add(ergebnis);
+        }
+        BaueSubnetting(AufgabenHost);
+    }
+
+    void BaueSubnetting(StackPanel ziel)
+    {
+        ziel.Children.Add(Ueberschrift("Subnetting"));
+        ziel.Children.Add(Info("Trag Maske, Wildcard, Netz, Broadcast, ersten und letzten Host und die Hostanzahl selbst ein. Bei /31 und /32 bleibt der Broadcast leer."));
+        if (aufgabeIp == null) NeueSubnetzaufgabe();
+        var karte = Karte(ziel);
+        karte.Children.Add(Fliesstext("Berechne " + aufgabeIp + "/" + aufgabePraefix + "."));
+        var maske = Feld("");
+        var wildcard = Feld("");
+        var netz = Feld("");
+        var broadcast = Feld("");
+        var erster = Feld("");
+        var letzter = Feld("");
+        var hosts = Feld("");
+        karte.Children.Add(Beschriftung("Subnetzmaske"));
+        karte.Children.Add(maske);
+        karte.Children.Add(Beschriftung("Wildcard"));
+        karte.Children.Add(wildcard);
+        karte.Children.Add(Beschriftung("Netzadresse"));
+        karte.Children.Add(netz);
+        karte.Children.Add(Beschriftung("Broadcast, leer bei /31 und /32"));
+        karte.Children.Add(broadcast);
+        karte.Children.Add(Beschriftung("Erster nutzbarer Host"));
+        karte.Children.Add(erster);
+        karte.Children.Add(Beschriftung("Letzter nutzbarer Host"));
+        karte.Children.Add(letzter);
+        karte.Children.Add(Beschriftung("Anzahl nutzbarer Hosts"));
+        karte.Children.Add(hosts);
+        var auswertung = new StackPanel();
+        var bits = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+        var zeile = new StackPanel { Orientation = Orientation.Horizontal };
+        var pruefen = new Button { Content = "Auswerten", Style = (Style)FindResource("AktionsKnopf") };
+        var neu = new Button { Content = "Neue Aufgabe", Style = (Style)FindResource("AktionsKnopf") };
+        var werkstatt = new Button { Content = "In die Werkstatt", Style = (Style)FindResource("AktionsKnopf"), IsEnabled = false };
+        pruefen.Click += (_, _) =>
+        {
+            auswertung.Children.Clear();
+            bits.Children.Clear();
+            if (!Ipv4.Versuchen(aufgabeIp, out var adresse)) return;
+            var rechnung = Subnetting.Berechnen(adresse, aufgabePraefix);
+            letzteRechnung = rechnung;
+            var vergleich = new (string Name, string Erwartet, string Eingabe)[]
+            {
+                ("Maske", rechnung.Maske, maske.Text.Trim()),
+                ("Wildcard", rechnung.Wildcard, wildcard.Text.Trim()),
+                ("Netz", rechnung.Netz, netz.Text.Trim()),
+                ("Broadcast", rechnung.Broadcast ?? "", broadcast.Text.Trim()),
+                ("Erster Host", rechnung.ErsterHost, erster.Text.Trim()),
+                ("Letzter Host", rechnung.LetzterHost, letzter.Text.Trim()),
+                ("Hosts", rechnung.Hosts.ToString(), hosts.Text.Trim())
+            };
+            var falsch = vergleich.Where(v => !v.Eingabe.Equals(v.Erwartet, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (vergleich.All(v => v.Eingabe.Length == 0))
+            {
+                auswertung.Children.Add(Fliesstext("Trag zuerst deine Ergebnisse ein."));
+                werkstatt.IsEnabled = false;
+                return;
+            }
+            if (falsch.Count == 0)
+            {
+                auswertung.Children.Add(Fliesstext("Richtig."));
+                if (!aufgabeGezaehlt)
+                {
+                    aufgabeGezaehlt = true;
+                    subnetzErfolge++;
+                    SchalteErfolg("erstes-subnetz", "Erstes Subnetz");
+                    if (subnetzErfolge >= 5) SchalteErfolg("subnetting", "Subnetting-Übung");
+                    SpeichereFortschritt();
+                }
+                werkstatt.IsEnabled = true;
+            }
+            else
+            {
+                auswertung.Children.Add(Fliesstext("Abweichend: " + string.Join(", ", falsch.Select(f => f.Name)) + "."));
+                werkstatt.IsEnabled = false;
+            }
+            auswertung.Children.Add(Fliesstext(rechnung.Rechenweg));
+            Bitzeile(bits, aufgabePraefix);
+        };
+        neu.Click += (_, _) => { letzteRechnung = null; NeueSubnetzaufgabe(); BaueAufgaben(); };
+        werkstatt.Click += (_, _) => { if (letzteRechnung != null) NetzInWerkstatt(letzteRechnung); };
+        zeile.Children.Add(pruefen);
+        zeile.Children.Add(neu);
+        zeile.Children.Add(werkstatt);
+        karte.Children.Add(zeile);
+        karte.Children.Add(auswertung);
+        karte.Children.Add(bits);
+
+        ziel.Children.Add(Ueberschrift("VLSM"));
+        ziel.Children.Add(Info("Drei Teilnetze, Reihenfolge egal. Jedes muss im Ausgangsnetz liegen, die richtige Netzadresse tragen und genug Hosts bieten. Überlappung gilt nicht."));
+        if (vlsmBedarf.Length == 0) NeueVlsmAufgabe();
+        var vlsmKarte = Karte(ziel);
+        vlsmKarte.Children.Add(Fliesstext("Ausgang " + vlsmNetz + "/" + vlsmPraefix + ". Bedarf: " + string.Join(", ", vlsmBedarf) + " Hosts."));
+        var eingaben = new List<TextBox>();
+        for (var i = 0; i < vlsmBedarf.Length; i++)
+        {
+            vlsmKarte.Children.Add(Beschriftung("Teilnetz " + (i + 1) + ", Schreibweise 10.0.0.0/26"));
+            var feld = Feld("");
+            eingaben.Add(feld);
+            vlsmKarte.Children.Add(feld);
+        }
+        var vlsmText = new StackPanel();
+        var vlsmPruefen = new Button { Content = "Auswerten", Style = (Style)FindResource("AktionsKnopf"), HorizontalAlignment = HorizontalAlignment.Left };
+        var vlsmNeu = new Button { Content = "Neue VLSM-Aufgabe", Style = (Style)FindResource("AktionsKnopf"), HorizontalAlignment = HorizontalAlignment.Left };
+        vlsmPruefen.Click += (_, _) => WerteVlsm(eingaben, vlsmText);
+        vlsmNeu.Click += (_, _) => { NeueVlsmAufgabe(); BaueAufgaben(); };
+        vlsmKarte.Children.Add(vlsmPruefen);
+        vlsmKarte.Children.Add(vlsmNeu);
+        vlsmKarte.Children.Add(vlsmText);
+    }
+
+    void NeueSubnetzaufgabe()
+    {
+        aufgabeGezaehlt = false;
+        var rng = Random.Shared;
+        (aufgabeIp, aufgabePraefix) = rng.Next(6) switch
+        {
+            0 => ($"10.{rng.Next(256)}.{rng.Next(256)}.{rng.Next(256)}", rng.Next(8, 31)),
+            1 => ($"172.{rng.Next(16, 32)}.{rng.Next(256)}.{rng.Next(256)}", rng.Next(12, 31)),
+            2 => ($"192.168.{rng.Next(256)}.{rng.Next(256)}", rng.Next(16, 31)),
+            3 => ($"10.0.0.{rng.Next(2)}", 31),
+            4 => ($"192.168.{rng.Next(256)}.{rng.Next(1, 255)}", 32),
+            _ => ($"172.16.{rng.Next(256)}.{rng.Next(256)}", rng.Next(16, 28))
+        };
+    }
+
+    void NeueVlsmAufgabe()
+    {
+        var rng = Random.Shared;
+        long[] pool = [2, 6, 10, 14, 20, 30, 50];
+        for (var versuch = 0; versuch < 20; versuch++)
+        {
+            var basis = $"10.{rng.Next(1, 255)}.{rng.Next(256)}.0";
+            var bedarf = Enumerable.Range(0, 3).Select(_ => pool[rng.Next(pool.Length)]).ToArray();
+            if (!Ipv4.Versuchen(basis, out var netz) || !Subnetting.Vlsm(netz, 24, bedarf, out _, out _)) continue;
+            vlsmNetz = Ipv4.Netz(netz, 24).Text;
+            vlsmPraefix = 24;
+            vlsmBedarf = bedarf;
+            return;
+        }
+        vlsmNetz = "10.10.0.0";
+        vlsmPraefix = 24;
+        vlsmBedarf = [50, 20, 10];
+    }
+
+    void WerteVlsm(List<TextBox> felder, StackPanel ziel)
+    {
+        ziel.Children.Clear();
+        if (felder.Any(f => f.Text.Trim().Length == 0))
+        {
+            ziel.Children.Add(Fliesstext("Trag für jedes Teilnetz Adresse und Präfix ein."));
+            return;
+        }
+        if (!Ipv4.Versuchen(vlsmNetz, out var basis)) return;
+        var teile = new List<(uint Start, uint Ende, int Praefix, long Hosts)>();
+        foreach (var feld in felder)
+        {
+            var text = feld.Text.Trim();
+            var schnitt = text.Split('/');
+            if (schnitt.Length != 2 || !Ipv4.Versuchen(schnitt[0], out var adresse) || !int.TryParse(schnitt[1], out var praefix) || !Ipv4.IstGueltigesPraefix(praefix) || praefix > 32)
+            {
+                ziel.Children.Add(Fliesstext(text + " ist keine Schreibweise aus Adresse und Präfix."));
+                return;
+            }
+            var netzadresse = Ipv4.Netz(adresse, praefix);
+            if (netzadresse.Wert != adresse.Wert)
+            {
+                ziel.Children.Add(Fliesstext(text + " ist nicht die Netzadresse. Sie wäre " + netzadresse.Text + "/" + praefix + "."));
+                return;
+            }
+            if (praefix < vlsmPraefix)
+            {
+                ziel.Children.Add(Fliesstext(text + " ist größer als das Ausgangsnetz."));
+                return;
+            }
+            var startBasis = Ipv4.Netz(basis, vlsmPraefix).Wert;
+            var blockEnde = (long)adresse.Wert + (1L << (32 - praefix));
+            var endeBasis = (long)startBasis + (1L << (32 - vlsmPraefix));
+            if (adresse.Wert < startBasis || blockEnde > endeBasis)
+            {
+                ziel.Children.Add(Fliesstext(text + " liegt nicht vollständig in " + vlsmNetz + "/" + vlsmPraefix + "."));
+                return;
+            }
+            teile.Add((adresse.Wert, (uint)blockEnde, praefix, Ipv4.Hostanzahl(praefix)));
+        }
+        for (var i = 0; i < teile.Count; i++)
+            for (var j = i + 1; j < teile.Count; j++)
+                if (teile[i].Start < teile[j].Ende && teile[j].Start < teile[i].Ende)
+                {
+                    ziel.Children.Add(Fliesstext("Zwei Teilnetze überlappen."));
+                    return;
+                }
+        var benutzt = new bool[teile.Count];
+        foreach (var bedarf in vlsmBedarf.OrderByDescending(n => n))
+        {
+            var passend = -1;
+            for (var i = 0; i < teile.Count; i++)
+                if (!benutzt[i] && teile[i].Hosts >= bedarf) { passend = i; break; }
+            if (passend < 0)
+            {
+                ziel.Children.Add(Fliesstext("Für " + bedarf + " Hosts reicht keines der übrigen Teilnetze."));
+                ZeigeVlsmWeg(ziel);
+                return;
+            }
+            benutzt[passend] = true;
+        }
+        ziel.Children.Add(Fliesstext("Richtig. Die Teilnetze erfüllen den Bedarf, auch wenn der Zuschnitt von der größten-zuerst-Lösung abweicht."));
+        ZeigeVlsmWeg(ziel);
+    }
+
+    void ZeigeVlsmWeg(StackPanel ziel)
+    {
+        if (!Ipv4.Versuchen(vlsmNetz, out var netz))
+        {
+            ziel.Children.Add(Fliesstext("Das Ausgangsnetz ist ungültig."));
+            return;
+        }
+        if (!Subnetting.Vlsm(netz, vlsmPraefix, vlsmBedarf, out var teile, out var fehler))
+        {
+            ziel.Children.Add(Fliesstext(fehler));
+            return;
+        }
+        ziel.Children.Add(Fliesstext("Ein möglicher Zuschnitt, größte Netze zuerst:"));
+        foreach (var teil in teile)
+            ziel.Children.Add(Fliesstext(teil.Netz + "/" + teil.Praefix + " für " + teil.Hosts + " Hosts."));
+    }
+
+    void Bitzeile(WrapPanel ziel, int praefix)
+    {
+        for (var i = 0; i < 32; i++)
+        {
+            var netzBit = i < praefix;
+            var kasten = new Border
+            {
+                Width = 18,
+                Height = 18,
+                Margin = new Thickness(1),
+                Background = netzBit ? (Brush)FindResource("Akzent") : (Brush)FindResource("Blau"),
+                ToolTip = netzBit ? "Netzbit" : "Hostbit"
+            };
+            ziel.Children.Add(kasten);
+            if (i % 8 == 7) ziel.Children.Add(new Border { Width = 8 });
+        }
+        ziel.Children.Add(new TextBlock
+        {
+            Text = "Türkise Bits sind der Netzanteil, blaue der Hostanteil. Die Darstellung folgt dem Präfix der Aufgabe.",
+            Foreground = (Brush)FindResource("Gedimmt"),
+            TextWrapping = TextWrapping.Wrap,
+            Width = 640,
+            Margin = new Thickness(0, 6, 0, 0)
+        });
+    }
+
+    void NetzInWerkstatt(SubnetzRechnung rechnung)
+    {
+        if (!DarfErsetzen()) return;
+        var neu = new Projekt { Name = "Subnetz " + rechnung.Netz + "-" + rechnung.Praefix };
+        var sw = neu.Hinzufuegen(GeraeteArt.Switch, 200, 48);
+        var pc1 = neu.Hinzufuegen(GeraeteArt.Pc, 40, 200);
+        pc1.Schnittstellen[0].Ipv4 = rechnung.ErsterHost;
+        pc1.Schnittstellen[0].Praefix = rechnung.Praefix;
+        neu.Verbinden(pc1.Id, "Ethernet0", sw.Id, "Fa0/1");
+        if (rechnung.Hosts >= 2 && rechnung.ErsterHost != rechnung.LetzterHost)
+        {
+            var pc2 = neu.Hinzufuegen(GeraeteArt.Pc, 360, 200);
+            pc2.Schnittstellen[0].Ipv4 = rechnung.LetzterHost;
+            pc2.Schnittstellen[0].Praefix = rechnung.Praefix;
+            neu.Verbinden(pc2.Id, "Ethernet0", sw.Id, "Fa0/2");
+        }
+        SetzeProjekt(neu, null, true);
+        ZielBox.Text = rechnung.Hosts >= 2 ? rechnung.LetzterHost : rechnung.ErsterHost;
+        ZeigeBereich("werkstatt");
+        Status("Das berechnete Netz liegt in der Werkstatt. Ein Gateway ist nicht gesetzt, weil die Hosts dasselbe Netz verwenden.");
+    }
+
+    void BaueProjekte()
+    {
+        ProjekteHost.Children.Clear();
+        ProjekteHost.Children.Add(Ueberschrift("Projekt"));
+        ProjekteHost.Children.Add(Info(projekt.Geraete.Count + " Geräte, " + projekt.Kabel.Count + " Verbindungen. Format .netlab, Version " + ProjektDatei.Format + "."));
+        var name = Feld(projekt.Name);
+        name.LostFocus += (_, _) =>
+        {
+            var text = name.Text.Trim();
+            if (text.Length == 0 || text == projekt.Name) return;
+            projekt.Name = text;
+            ProjektTitel.Text = text;
+            Merken();
+        };
+        ProjekteHost.Children.Add(Beschriftung("Name"));
+        ProjekteHost.Children.Add(name);
+        var zeile = new WrapPanel();
+        zeile.Children.Add(Aktion("Neu", (_, _) => NeuesProjekt()));
+        zeile.Children.Add(Aktion("Firmennetz", (_, _) => BeispielLaden()));
+        zeile.Children.Add(Aktion("Öffnen", (_, _) => OeffnenDialog()));
+        zeile.Children.Add(Aktion("Speichern", (_, _) => SpeichernDialog(false)));
+        zeile.Children.Add(Aktion("Speichern unter", (_, _) => SpeichernDialog(true)));
+        zeile.Children.Add(Aktion("Duplizieren", (_, _) => Duplizieren()));
+        zeile.Children.Add(Aktion("PNG", (_, _) => ExportPng()));
+        zeile.Children.Add(Aktion("SVG", (_, _) => ExportSvg()));
+        ProjekteHost.Children.Add(zeile);
+        ProjekteHost.Children.Add(Beschriftung("Zuletzt geöffnet"));
+        if (letzteDateien.Count == 0) ProjekteHost.Children.Add(Info("Noch keine Datei."));
+        foreach (var pfad in letzteDateien)
+        {
+            var knopf = Aktion(pfad, (_, _) => OeffneDatei(pfad));
+            knopf.HorizontalContentAlignment = HorizontalAlignment.Left;
+            ProjekteHost.Children.Add(knopf);
+        }
+        ProjekteHost.Children.Add(Beschriftung("Versionen dieser Installation"));
+        var ordner = System.IO.Path.Combine(DatenOrdner(), "versionen");
+        if (!System.IO.Directory.Exists(ordner) || System.IO.Directory.GetFiles(ordner, "*.netlab").Length == 0)
+            ProjekteHost.Children.Add(Info("Eine Version entsteht bei jedem Speichern. Die automatische Sicherung zählt nicht mit."));
+        else
+            foreach (var datei in System.IO.Directory.GetFiles(ordner, "*.netlab").OrderByDescending(d => d))
+            {
+                var pfad = datei;
+                ProjekteHost.Children.Add(Aktion(System.IO.Path.GetFileName(datei), (_, _) => OeffneDatei(pfad)));
+            }
+        ProjekteHost.Children.Add(Info("Projekte und Lernstand liegen unter %AppData%\\NetLab und werden beim Schließen nicht gelöscht."));
+    }
+
+    void BaueWissen()
+    {
+        WissenHost.Children.Clear();
+        WissenHost.Children.Add(Ueberschrift("Wissen"));
+        var suche = Feld("");
+        var liste = new StackPanel();
+        void Filtern()
+        {
+            liste.Children.Clear();
+            var text = suche.Text.Trim();
+            foreach (var eintrag in WissenDaten.Alle)
+            {
+                if (text.Length > 0 && !eintrag.Begriff.Contains(text, StringComparison.OrdinalIgnoreCase) && !eintrag.Text.Contains(text, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var karte = Karte(liste);
+                karte.Children.Add(new TextBlock { Text = eintrag.Begriff, FontWeight = FontWeights.SemiBold });
+                karte.Children.Add(Fliesstext(eintrag.Text));
+                if (eintrag.Begriff == "OSI-Modell") karte.Children.Add(OsiStapel());
+                if (eintrag.LektionId != null)
+                {
+                    var id = eintrag.LektionId;
+                    karte.Children.Add(Aktion("Zur Lektion", (_, _) => { offeneLektion = id; ZeigeBereich("lernpfad"); }));
+                }
+            }
+        }
+        suche.TextChanged += (_, _) => Filtern();
+        WissenHost.Children.Add(Beschriftung("Suche"));
+        WissenHost.Children.Add(suche);
+        WissenHost.Children.Add(liste);
+        Filtern();
+    }
+
+    static StackPanel OsiStapel()
+    {
+        var stapel = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+        string[] schichten = ["7 Anwendung", "6 Darstellung", "5 Sitzung", "4 Transport", "3 Vermittlung", "2 Sicherung", "1 Bitübertragung"];
+        foreach (var schicht in schichten)
+        {
+            stapel.Children.Add(new Border
+            {
+                Background = (Brush)Application.Current.FindResource("Bg2"),
+                BorderBrush = (Brush)Application.Current.FindResource("Linie"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(8, 4, 8, 4),
+                Margin = new Thickness(0, 2, 0, 2),
+                Child = new TextBlock { Text = schicht }
+            });
+        }
+        stapel.Children.Add(new TextBlock
+        {
+            Text = "Statische Übersicht. Eine animierte Kapselung ist in Version 0.1.0 nicht enthalten.",
+            Foreground = (Brush)Application.Current.FindResource("Gedimmt"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 4, 0, 0)
+        });
+        return stapel;
+    }
+
+    void BaueErfolge()
+    {
+        ErfolgeHost.Children.Clear();
+        ErfolgeHost.Children.Add(Ueberschrift("Erfolge"));
+        ErfolgeHost.Children.Add(Info("Nur Ereignisse aus dieser Installation. Nichts davon ändert die Bewertung einer Aufgabe."));
+        (string Id, string Titel, string Text)[] katalog =
+        [
+            ("erster-ping", "Erster erfolgreicher Ping", "Ein Echo Reply ist angekommen."),
+            ("ping-router", "Erster Ping über einen Router", "Der Weg hat einen Router durchlaufen."),
+            ("erste-lektion", "Erste Lektion", "Beide Fragen einer Lektion waren richtig."),
+            ("grundlagen", "Grundlagen abgeschlossen", "Die drei Grundlagenlektionen sind erledigt."),
+            ("erste-aufgabe", "Erste behobene Aufgabe", "Eine Fehlersuche ist bestanden."),
+            ("drei-aufgaben", "Drei Aufgaben gelöst", "Alle drei Aufgaben dieser Version sind bestanden."),
+            ("erstes-subnetz", "Erstes Subnetz", "Eine Subnetzrechnung war vollständig richtig."),
+            ("subnetting", "Subnetting-Übung", "Fünf Subnetzaufgaben sind richtig gerechnet.")
+        ];
+        foreach (var eintrag in katalog)
+        {
+            var da = freigeschalteteErfolge.Contains(eintrag.Id);
+            var karte = Karte(ErfolgeHost);
+            karte.Children.Add(new TextBlock
+            {
+                Text = (da ? "Erreicht  " : "Offen  ") + eintrag.Titel,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = da ? (Brush)FindResource("Ok") : (Brush)FindResource("Text")
+            });
+            karte.Children.Add(Fliesstext(eintrag.Text));
+        }
+    }
+
+    void Hinweis_Click(object sender, RoutedEventArgs e)
+    {
+        var stapel = new StackPanel();
+        if (hinweise.Count == 0) stapel.Children.Add(Fliesstext("Keine Hinweise."));
+        foreach (var zeile in hinweise) stapel.Children.Add(Fliesstext(zeile));
+        OeffneDialog("Hinweise", stapel);
+    }
+
+    void Datei_Click(object sender, RoutedEventArgs e)
+    {
+        var stapel = new StackPanel();
+        stapel.Children.Add(Aktion("Neues Projekt", (_, _) => { DialogZu(); NeuesProjekt(); }));
+        stapel.Children.Add(Aktion("Firmennetz", (_, _) => { DialogZu(); BeispielLaden(); }));
+        stapel.Children.Add(Aktion("Öffnen", (_, _) => { DialogZu(); OeffnenDialog(); }));
+        stapel.Children.Add(Aktion("Speichern", (_, _) => { DialogZu(); SpeichernDialog(false); }));
+        stapel.Children.Add(Aktion("Speichern unter", (_, _) => { DialogZu(); SpeichernDialog(true); }));
+        OeffneDialog("Projekt", stapel);
+    }
+
+    void Einstellungen_Click(object sender, RoutedEventArgs e)
+    {
+        var stapel = new StackPanel();
+        var wellen = new CheckBox { Content = "Hintergrundwellen", IsChecked = wellenAn };
+        var raster = new CheckBox { Content = "Raster und Einrasten", IsChecked = rasterAn };
+        var animation = new CheckBox { Content = "Paketanzeige entlang der Leitung", IsChecked = animationAn };
+        wellen.Checked += (_, _) => SetzeWellen(true);
+        wellen.Unchecked += (_, _) => SetzeWellen(false);
+        raster.Checked += (_, _) => { rasterAn = true; RasterKasten.IsChecked = true; };
+        raster.Unchecked += (_, _) => { rasterAn = false; RasterKasten.IsChecked = false; };
+        animation.Checked += (_, _) => { animationAn = true; AnimationKasten.IsChecked = true; };
+        animation.Unchecked += (_, _) => { animationAn = false; AnimationKasten.IsChecked = false; };
+        stapel.Children.Add(wellen);
+        stapel.Children.Add(raster);
+        stapel.Children.Add(animation);
+        stapel.Children.Add(Aktion("Nach Updates suchen", (_, _) => _ = PruefeUpdate()));
+        stapel.Children.Add(Fliesstext(Produkt.Name + " " + Produkt.Version + "\nEntwickler: " + Produkt.Entwickler + "\n" + Produkt.Hersteller
+            + "\n\nDie Simulation öffnet keine Sockets und verändert kein physisches Netz. Ein Installer und eine Produktseite sind in dieser Version noch nicht veröffentlicht. VLAN, DHCP, DNS, TCP, UDP, NAT, Firewall, IPv6 und eine KI-Hilfe sind nicht enthalten."));
+        OeffneDialog("Einstellungen", stapel);
+    }
+
+    async Task PruefeUpdate()
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("NetLab/" + Produkt.Version);
+            using var antwort = await http.GetAsync("https://api.github.com/repos/willigering/NetLab/releases/latest");
+            if (antwort.StatusCode == System.Net.HttpStatusCode.NotFound)
+                Hinweis("Es gibt noch kein veröffentlichtes Release. Diese Fassung ist " + Produkt.Version + ". Es wird nichts heruntergeladen.");
+            else if (!antwort.IsSuccessStatusCode)
+                Hinweis("Die Updateprüfung hat keinen Stand gemeldet (" + (int)antwort.StatusCode + ").");
+            else
+            {
+                using var json = JsonDocument.Parse(await antwort.Content.ReadAsStringAsync());
+                var tag = json.RootElement.TryGetProperty("tag_name", out var name) ? name.GetString() : "unbekannt";
+                Hinweis("Auf GitHub steht " + tag + ". Installiert ist " + Produkt.Version + ". Ein automatisches Update gibt es in dieser Version nicht.");
+            }
+        }
+        catch (Exception ex)
+        {
+            Hinweis("Updateprüfung nicht möglich: " + ex.Message + " Lernen und Simulation bleiben offline.");
+        }
+        Status(hinweise.Count == 0 ? "" : hinweise[0]);
+    }
+
+    void SetzeWellen(bool an)
+    {
+        wellenAn = an;
+        WellenFeld.Aktiv = an;
+        WellenFeld.Anwenden();
+    }
+
+    void Hilfe_Click(object sender, RoutedEventArgs e)
+    {
+        OeffneDialog("Hilfe", Fliesstext(
+            """
+            Geräte aus der linken Liste auf die Fläche ziehen. Verbinden koppelt zwei konkrete Anschlüsse, zum Beispiel Ethernet0 mit Fa0/1. Ein belegter Anschluss oder eine Verbindung eines Anschlusses mit sich selbst wird abgelehnt und begründet.
+
+            Start sendet einen Ping von der gewählten Quelle an die Ziel-IPv4. Die Berechnung ist sofort fertig. Die Paketanzeige spielt danach die echten Schritte ab. Stopp ist nur während dieser Wiedergabe aktiv. Zurücksetzen leert ARP-Cache und MAC-Tabellen, nicht die Konfiguration.
+
+            Das Terminal führt ping, tracert, ipconfig, arp -a, route print, ip addr, ip route, netstat und nslookup nur gegen den simulierten Zustand aus. Es startet kein Windows-Programm.
+
+            Strg+S speichert, Strg+O öffnet, Strg+Z und Strg+Y gehen durch die Stände, Entf löscht, Strg+C kopiert Geräte ohne ihre Kabel, Strg+Mausrad zoomt.
+
+            Version 0.1.0 simuliert Ethernet, IPv4, ARP, ICMP und statische Routen. Nicht simuliert und deshalb nicht als Funktion angeboten: VLAN, DHCP-Server, DNS, TCP, UDP, NAT, Firewall, IPv6, WLAN, Spanning Tree.
+            """));
+    }
+
+    void OeffneDialog(string titel, UIElement inhalt)
+    {
+        DialogTitel.Text = titel;
+        DialogInhalt.Children.Clear();
+        DialogInhalt.Children.Add(inhalt);
+        DialogSchleier.Visibility = Visibility.Visible;
+    }
+
+    void DialogZu() => DialogSchleier.Visibility = Visibility.Collapsed;
+
+    void DialogSchliessen_Click(object sender, RoutedEventArgs e) => DialogZu();
+
+    void Schleier_MouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource == DialogSchleier) DialogZu();
+    }
+
+    StackPanel Karte(Panel ziel)
+    {
+        var stapel = new StackPanel();
+        ziel.Children.Add(new Border
+        {
+            Style = (Style)FindResource("KarteRahmen"),
+            Margin = new Thickness(0, 8, 0, 0),
+            Child = stapel
+        });
+        return stapel;
+    }
+
+    Button Aktion(string text, RoutedEventHandler click)
+    {
+        var knopf = new Button { Content = text, Style = (Style)FindResource("AktionsKnopf"), Margin = new Thickness(0, 4, 8, 4) };
+        knopf.Click += click;
+        return knopf;
+    }
+
+    static TextBlock Ueberschrift(string text) => new() { Text = text, FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 6) };
+
+    static TextBlock Fliesstext(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 4) };
+}
+
+public sealed class Lage
+{
+    public double Left { get; set; }
+    public double Top { get; set; }
+    public double Width { get; set; } = 1440;
+    public double Height { get; set; } = 900;
+    public bool Maximiert { get; set; }
+    public bool Raster { get; set; } = true;
+    public bool Animation { get; set; } = true;
+    public bool Wellen { get; set; } = true;
+    public double Links { get; set; } = 232;
+    public double Rechts { get; set; } = 320;
+    public double Unten { get; set; } = 260;
+    public string Bereich { get; set; } = "werkstatt";
+    public List<string> Letzte { get; set; } = new();
+}
+
+public sealed class Stand
+{
+    public List<string> Lektionen { get; set; } = new();
+    public List<string> Erfolge { get; set; } = new();
+    public int PingErfolge { get; set; }
+    public int Aufgaben { get; set; }
+    public int Subnetze { get; set; }
+}

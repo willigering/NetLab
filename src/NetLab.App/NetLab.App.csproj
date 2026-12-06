@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>NetLab</RootNamespace>
+    <AssemblyName>NetLab</AssemblyName>
+    <Version>0.1.0</Version>
+    <Product>NetLab</Product>
+    <Authors>Willi Gering</Authors>
+    <Company>Gering Digital</Company>
+    <Copyright>Copyright (c) 2026 Willi Gering, Gering Digital</Copyright>
+    <Description>NetLab 0.1.0 – interaktive Netzwerkwerkstatt. Simulation nur im Programm.</Description>
+    <SatelliteResourceLanguages>de</SatelliteResourceLanguages>
+    <ApplicationIcon>Ressourcen\netlab.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NetLab.Engine\NetLab.Engine.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Ressourcen\gd-logo.png" />
+    <Resource Include="Ressourcen\netlab.ico" />
+  </ItemGroup>
+</Project>

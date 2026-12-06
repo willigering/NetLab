@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>NetLab.Engine</RootNamespace>
+    <AssemblyName>NetLab.Engine</AssemblyName>
+    <Version>0.1.0</Version>
+    <Authors>Willi Gering</Authors>
+    <Company>Gering Digital</Company>
+    <Copyright>Copyright (c) 2026 Willi Gering, Gering Digital</Copyright>
+    <Description>NetLab-Simulationsengine. Sie öffnet keine Sockets und sendet nichts in das physische Netzwerk.</Description>
+  </PropertyGroup>
+</Project>
