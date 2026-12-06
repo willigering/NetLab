@@ -26,8 +26,11 @@ Enthalten und in der Engine geprüft:
 - Zwölf Lektionen, vier Fehlersuchen, Übungsprüfung, Subnetting und VLSM
 - OSI-Markierung am gewählten Paketschritt, lokaler Hinweis in fünf Stufen
 - Installer pro Benutzer unter `installer\NetLab.nsi`
+- Updateprüfung gegen das GitHub-Release. Der Installer startet erst nach Bestätigung und nur mit passender SHA-256-Prüfsumme
 
-Nicht simuliert und deshalb nicht als Funktion behauptet: Spanning Tree, SLAAC, DHCPv6, DHCP-Relay, TLS-Inhalt, FTP-Dateien, Funkverschlüsselung, rekursives Routing. Eine Produktseite und ein öffentlicher Download sind nicht veröffentlicht.
+Nicht simuliert und deshalb nicht als Funktion behauptet: Spanning Tree, SLAAC, DHCPv6, DHCP-Relay, TLS-Inhalt, FTP-Dateien, Funkverschlüsselung, rekursives Routing.
+
+Veröffentlichte Dateien von Version 0.2.0: `NetLab-Setup.exe` und `NetLab-Windows.zip` unter https://github.com/willigering/NetLab/releases/latest . Die Produktseite ist https://geringdigital.de/netlab/ . Auf der Startseite von geringdigital.de gibt es keine eigene NetLab-Kachel.
 
 ## Bauen
 

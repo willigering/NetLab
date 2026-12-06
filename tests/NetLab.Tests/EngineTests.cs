@@ -527,3 +527,61 @@ public class SimulationsTests
         return p;
     }
 }
+
+public class ReleasePruefungTests
+{
+    const string HashA = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    const string HashB = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+
+    [Fact]
+    public void ReleaseJsonLiefertInstallerUndHash()
+    {
+        var json = """
+        {
+          "tag_name": "v0.3.0",
+          "draft": false,
+          "prerelease": false,
+          "body": "NetLab-Setup.exe SHA-256 0000000000000000000000000000000000000000000000000000000000000000",
+          "assets": [
+            {"name":"NetLab-Setup.exe","browser_download_url":"https://example.test/NetLab-Setup.exe","digest":"sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"},
+            {"name":"NetLab-Windows.zip","browser_download_url":"https://example.test/NetLab-Windows.zip","digest":"sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"}
+          ]
+        }
+        """;
+        var stand = ReleasePruefung.AusJson(json);
+        Assert.NotNull(stand);
+        Assert.Equal(new Version(0, 3, 0), stand.Version);
+        Assert.Equal("https://example.test/NetLab-Setup.exe", stand.SetupUrl);
+        Assert.Equal("https://example.test/NetLab-Windows.zip", stand.ZipUrl);
+        Assert.Equal(HashA, stand.SetupSha256);
+        Assert.Equal(HashB, stand.ZipSha256);
+        Assert.True(ReleasePruefung.IstNeuer(stand.Version, ReleasePruefung.VersionAusTag("0.2.0")));
+        Assert.False(ReleasePruefung.IstNeuer(stand.Version, new Version(0, 3, 0)));
+        Assert.Equal("0.3.0", ReleasePruefung.Anzeige(stand.Version));
+    }
+
+    [Fact]
+    public void HashKommtAusDemTextWennKeinDigestDabeiIst()
+    {
+        var json = "{\"tag_name\":\"0.2.1\",\"body\":\"NetLab-Windows.zip  " + HashB + "\\n\",\"assets\":["
+            + "{\"name\":\"NetLab-Windows.zip\",\"browser_download_url\":\"https://example.test/NetLab-Windows.zip\"}]}";
+        var stand = ReleasePruefung.AusJson(json);
+        Assert.NotNull(stand);
+        Assert.Equal(HashB, stand.ZipSha256);
+        Assert.Null(stand.SetupUrl);
+        Assert.Null(stand.SetupSha256);
+    }
+
+    [Fact]
+    public void EntwurfUndUngueltigesJsonSindKeinRelease()
+    {
+        Assert.Null(ReleasePruefung.AusJson("{\"tag_name\":\"v1.0.0\",\"draft\":true,\"assets\":[]}"));
+        Assert.Null(ReleasePruefung.AusJson("{\"tag_name\":\"v1.0.0\",\"prerelease\":true}"));
+        Assert.Null(ReleasePruefung.AusJson("kein json"));
+        Assert.Null(ReleasePruefung.AusJson(null));
+        Assert.Null(ReleasePruefung.VersionAusTag("beta"));
+        Assert.False(ReleasePruefung.IstNeuer(null, new Version(0, 2, 0)));
+        Assert.True(ReleasePruefung.IstNeuer(new Version(0, 2, 0), null));
+        Assert.Equal("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", ReleasePruefung.Sha256("abc"u8.ToArray()));
+    }
+}

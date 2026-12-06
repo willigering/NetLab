@@ -8,4 +8,5 @@ Die Simulation sendet nichts ins physische Netz.
 Ohne DHCP-Angebot oder DNS-Eintrag wird keine Adresse erfunden.
 SLAAC, DHCPv6, TLS-Inhalt, FTP-Dateien, Funkverschlüsselung und Spanning Tree sind nicht simuliert.
 Lernstand und Projekte unter %AppData%\NetLab bleiben beim Schließen und bei der Deinstallation erhalten.
-Eine Produktseite ist mit dieser Fassung nicht veröffentlicht.
+Beim Start kann NetLab bei GitHub nach einer neueren Version fragen. Der Installer startet erst nach Bestätigung und nur mit passender SHA-256-Prüfsumme.
+Produktseite: https://geringdigital.de/netlab/

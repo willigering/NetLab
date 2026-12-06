@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     const double RasterSchritt = 24;
 
     readonly bool selbsttest = Environment.GetEnvironmentVariable("NETLAB_SELBSTTEST") == "1";
+    readonly bool bildlauf = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("NETLAB_BILD"));
     Projekt projekt = new();
     Laufzustand zustand = new();
     string? dateiPfad;
@@ -81,18 +82,23 @@ public partial class MainWindow : Window
         InitializeComponent();
         spielTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
         spielTimer.Tick += (_, _) => SpielTick();
-        if (!selbsttest) LadeEinstellungen();
+        if (!selbsttest && !bildlauf) LadeEinstellungen();
         LadeFortschritt();
-        if (selbsttest || !LadeAutosave())
+        if (selbsttest || bildlauf || !LadeAutosave())
             SetzeProjekt(Beispiel.Firmennetz(), null, false);
         BauePalette();
         TerminalAusgabe.Text = "Befehle wirken nur in der Simulation. „hilfe“ listet Version " + Produkt.Version + ".\n";
-        WellenFeld.Aktiv = wellenAn && !selbsttest;
+        WellenFeld.Aktiv = wellenAn && !selbsttest && !bildlauf;
         WellenFeld.Anwenden();
         Closing += (_, _) => BeimSchliessen();
         Closed += (_, _) => { WellenFeld.Stopp(); spielTimer.Stop(); };
         PreviewKeyDown += VorschauTaste;
-        Loaded += (_, _) => AktualisiereSimulation();
+        Loaded += async (_, _) =>
+        {
+            AktualisiereSimulation();
+            if (!selbsttest && !bildlauf && lage.UpdateBeimStart)
+                await PruefeUpdate(automatisch: true);
+        };
         ContentRendered += (_, _) => NachErstemBild();
         AktualisiereSimulation();
         MarkiereWerkzeug();
@@ -101,6 +107,16 @@ public partial class MainWindow : Window
 
     void NachErstemBild()
     {
+        if (bildlauf)
+        {
+            try { SpeichereAnsichten(); Application.Current.Shutdown(0); }
+            catch (Exception ex)
+            {
+                File.WriteAllText(IoPath.Combine(Environment.GetEnvironmentVariable("NETLAB_BILD")!, "fehler.txt"), ex.ToString());
+                Application.Current.Shutdown(1);
+            }
+            return;
+        }
         if (!selbsttest) return;
         var text = Selbsttest();
         var bild = IoPath.Combine(IoPath.GetTempPath(), "netlab-selbsttest.png");
@@ -139,6 +155,24 @@ public partial class MainWindow : Window
         encoder.Frames.Add(BitmapFrame.Create(bild));
         using var stream = File.Create(pfad);
         encoder.Save(stream);
+    }
+
+    void SpeichereAnsichten()
+    {
+        var ordner = Environment.GetEnvironmentVariable("NETLAB_BILD")!;
+        Directory.CreateDirectory(ordner);
+        WindowState = WindowState.Normal;
+        Left = 20;
+        Top = 20;
+        Width = 1920;
+        Height = 1080;
+        UpdateLayout();
+        StarteBerechnung(abspielen: false);
+        UpdateLayout();
+        SpeichereBild(IoPath.Combine(ordner, "werkstatt.png"));
+        ZeigeBereich("lernpfad");
+        UpdateLayout();
+        SpeichereBild(IoPath.Combine(ordner, "lernpfad.png"));
     }
 
     static string DatenOrdner()
@@ -227,7 +261,7 @@ public partial class MainWindow : Window
 
     void SpeichereFortschritt()
     {
-        if (selbsttest) return;
+        if (selbsttest || bildlauf) return;
         var stand = new Stand
         {
             Lektionen = geloesteLektionen.ToList(),
@@ -257,13 +291,13 @@ public partial class MainWindow : Window
 
     void SchreibeAutosave()
     {
-        if (selbsttest) return;
+        if (selbsttest || bildlauf) return;
         File.WriteAllText(IoPath.Combine(DatenOrdner(), "autosave.netlab"), ProjektDatei.Speichern(projekt));
     }
 
     void BeimSchliessen()
     {
-        if (selbsttest) return;
+        if (selbsttest || bildlauf) return;
         try
         {
             SpeichereEinstellungen();
@@ -314,7 +348,7 @@ public partial class MainWindow : Window
         if (alsAenderung)
         {
             geaendert = true;
-            if (!selbsttest) SchreibeAutosave();
+            if (!selbsttest && !bildlauf) SchreibeAutosave();
         }
     }
 
@@ -1851,7 +1885,7 @@ public partial class MainWindow : Window
 
     bool DarfErsetzen()
     {
-        if (selbsttest || !geaendert) return true;
+        if (selbsttest || bildlauf || !geaendert) return true;
         return MessageBox.Show(this, "Das aktuelle Projekt wird ersetzt. Die automatische Sicherung bleibt erhalten.", "NetLab", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
     }
 

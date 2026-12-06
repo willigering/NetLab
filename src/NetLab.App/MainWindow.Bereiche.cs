@@ -1,4 +1,8 @@
+using System.Diagnostics;
+using System.IO;
 using System.Net.Http;
+using IoPath = System.IO.Path;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -681,38 +685,127 @@ public partial class MainWindow
         raster.Unchecked += (_, _) => { rasterAn = false; RasterKasten.IsChecked = false; };
         animation.Checked += (_, _) => { animationAn = true; AnimationKasten.IsChecked = true; };
         animation.Unchecked += (_, _) => { animationAn = false; AnimationKasten.IsChecked = false; };
+        var updates = new CheckBox { Content = "Beim Start nach Updates suchen", IsChecked = lage.UpdateBeimStart };
+        updates.Checked += (_, _) => lage.UpdateBeimStart = true;
+        updates.Unchecked += (_, _) => lage.UpdateBeimStart = false;
         stapel.Children.Add(wellen);
         stapel.Children.Add(raster);
         stapel.Children.Add(animation);
-        stapel.Children.Add(Aktion("Nach Updates suchen", (_, _) => _ = PruefeUpdate()));
+        stapel.Children.Add(updates);
+        stapel.Children.Add(Aktion("Nach Updates suchen", (_, _) => _ = PruefeUpdate(automatisch: false)));
         stapel.Children.Add(Fliesstext(Produkt.Name + " " + Produkt.Version + "\nEntwickler: " + Produkt.Entwickler + "\n" + Produkt.Hersteller
-            + "\n\nDie Simulation öffnet keine Sockets und verändert kein physisches Netz. Eine Produktseite ist noch nicht veröffentlicht. Der lokale Hinweis sendet nichts. SLAAC, DHCPv6, TLS-Inhalt, FTP-Dateien und Spanning Tree sind nicht simuliert."));
+            + "\n\nDie Simulation öffnet keine Sockets und verändert kein physisches Netz. Die Updateprüfung fragt bei GitHub nach der neuesten Version. Offline passiert nichts. Der Installer startet erst nach Bestätigung und nur mit passender SHA-256-Prüfsumme. Der lokale Hinweis sendet nichts. Produktseite: https://geringdigital.de/netlab/"));
         OeffneDialog("Einstellungen", stapel);
     }
 
-    async Task PruefeUpdate()
+    bool updateLaeuft;
+
+    async Task PruefeUpdate(bool automatisch)
     {
+        if (updateLaeuft) return;
+        updateLaeuft = true;
         try
         {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("NetLab/" + Produkt.Version);
-            using var antwort = await http.GetAsync("https://api.github.com/repos/willigering/NetLab/releases/latest");
-            if (antwort.StatusCode == System.Net.HttpStatusCode.NotFound)
-                Hinweis("Es gibt noch kein veröffentlichtes Release. Diese Fassung ist " + Produkt.Version + ". Es wird nichts heruntergeladen.");
-            else if (!antwort.IsSuccessStatusCode)
-                Hinweis("Die Updateprüfung hat keinen Stand gemeldet (" + (int)antwort.StatusCode + ").");
-            else
+            ReleaseStand? stand = null;
+            try
             {
-                using var json = JsonDocument.Parse(await antwort.Content.ReadAsStringAsync());
-                var tag = json.RootElement.TryGetProperty("tag_name", out var name) ? name.GetString() : "unbekannt";
-                Hinweis("Auf GitHub steht " + tag + ". Installiert ist " + Produkt.Version + ". Ein automatisches Update gibt es in dieser Version nicht.");
+                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("NetLab/" + Produkt.Version);
+                http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+                using var antwort = await http.GetAsync(ReleasePruefung.ApiUrl);
+                if (antwort.StatusCode == System.Net.HttpStatusCode.NotFound)
+                {
+                    if (!automatisch)
+                        Hinweis("Es ist noch kein Release veröffentlicht. Installiert ist " + Produkt.Version + ". Es wird nichts heruntergeladen.");
+                    return;
+                }
+                if (!antwort.IsSuccessStatusCode)
+                {
+                    if (!automatisch)
+                        Hinweis("Die Updateprüfung hat keinen Stand gemeldet (" + (int)antwort.StatusCode + ").");
+                    return;
+                }
+                stand = ReleasePruefung.AusJson(await antwort.Content.ReadAsStringAsync());
             }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+            {
+                if (!automatisch)
+                    Hinweis("Updateprüfung nicht möglich: " + ex.Message + " Lernen und Simulation bleiben offline.");
+                return;
+            }
+
+            var lokal = ReleasePruefung.VersionAusTag(Produkt.Version);
+            if (stand == null || !ReleasePruefung.IstNeuer(stand.Version, lokal))
+            {
+                if (!automatisch)
+                    Hinweis("NetLab " + Produkt.Version + " ist die veröffentlichte Version.");
+                return;
+            }
+            ZeigeUpdateAngebot(stand);
+        }
+        finally
+        {
+            updateLaeuft = false;
+        }
+    }
+
+    void ZeigeUpdateAngebot(ReleaseStand stand)
+    {
+        var stapel = new StackPanel();
+        var text = "Version " + ReleasePruefung.Anzeige(stand.Version) + " ist veröffentlicht. Installiert ist " + Produkt.Version + ".";
+        if (!string.IsNullOrWhiteSpace(stand.Notizen)) text += "\n\n" + stand.Notizen;
+        text += "\n\nDer Installer wird erst jetzt geladen und nur gestartet, wenn die SHA-256-Prüfsumme zum Release passt. Projekte und Lernstand unter %AppData%\\NetLab bleiben erhalten.";
+        stapel.Children.Add(Fliesstext(text));
+        stapel.Children.Add(Aktion("Herunterladen und installieren", (_, _) => _ = InstallerStarten(stand)));
+        stapel.Children.Add(Aktion("Später", (_, _) => DialogZu()));
+        OeffneDialog("Update", stapel);
+    }
+
+    async Task InstallerStarten(ReleaseStand stand)
+    {
+        if (string.IsNullOrWhiteSpace(stand.SetupUrl) || string.IsNullOrWhiteSpace(stand.SetupSha256))
+        {
+            Hinweis("Für Version " + ReleasePruefung.Anzeige(stand.Version) + " fehlt der Installer oder die SHA-256-Prüfsumme. Es wird nichts gestartet.");
+            Status(hinweise.Count == 0 ? "" : hinweise[0]);
+            return;
+        }
+        var ziel = IoPath.Combine(IoPath.GetTempPath(), "NetLab-Setup-" + SichererName(stand.Tag) + ".exe");
+        try
+        {
+            Hinweis("Der Installer wird geladen.");
+            Status(hinweise[0]);
+            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("NetLab/" + Produkt.Version);
+            using var antwort = await http.GetAsync(stand.SetupUrl);
+            antwort.EnsureSuccessStatusCode();
+            await using (var datei = File.Create(ziel))
+                await antwort.Content.CopyToAsync(datei);
+            string hash;
+            await using (var lese = File.OpenRead(ziel))
+                hash = Convert.ToHexString(SHA256.HashData(lese)).ToLowerInvariant();
+            if (!hash.Equals(stand.SetupSha256, StringComparison.OrdinalIgnoreCase))
+            {
+                File.Delete(ziel);
+                Hinweis("Die Prüfsumme stimmt nicht. Der Installer wurde gelöscht und nicht gestartet.");
+                Status(hinweise[0]);
+                return;
+            }
+            Process.Start(new ProcessStartInfo(ziel) { UseShellExecute = true });
+            Hinweis("Der Installer ist geprüft und gestartet. Projekte unter %AppData%\\NetLab bleiben erhalten.");
+            Status(hinweise[0]);
+            DialogZu();
         }
         catch (Exception ex)
         {
-            Hinweis("Updateprüfung nicht möglich: " + ex.Message + " Lernen und Simulation bleiben offline.");
+            Hinweis("Der Installer konnte nicht geladen werden: " + ex.Message);
+            Status(hinweise.Count == 0 ? "" : hinweise[0]);
         }
-        Status(hinweise.Count == 0 ? "" : hinweise[0]);
+    }
+
+    static string SichererName(string tag)
+    {
+        var rein = new string(tag.Where(char.IsLetterOrDigit).ToArray());
+        return string.IsNullOrEmpty(rein) ? "release" : rein;
     }
 
     void SetzeWellen(bool an)
@@ -734,7 +827,7 @@ public partial class MainWindow
 
             Strg+S speichert, Strg+O öffnet, Strg+Z und Strg+Y gehen durch die Stände, Entf löscht, Strg+C kopiert Geräte ohne ihre Kabel, Strg+Mausrad zoomt.
 
-            Version 0.2.0 simuliert Ethernet, VLAN, WLAN über einen Access Point, IPv4, IPv6, ARP, ND, ICMP, DHCP, DNS, TCP-Handshake, UDP, NAT und Firewall-Regeln. Nicht simuliert: Spanning Tree, SLAAC, DHCPv6, TLS-Inhalt, FTP-Dateien, Funkverschlüsselung. Glasfaser und WAN leiten wie Ethernet.
+            Version 0.2.0 simuliert Ethernet, VLAN, WLAN über einen Access Point, IPv4, IPv6, ARP, ND, ICMP, DHCP, DNS, TCP-Handshake, UDP, NAT und Firewall-Regeln. Nicht simuliert: Spanning Tree, SLAAC, DHCPv6, TLS-Inhalt, FTP-Dateien, Funkverschlüsselung. Glasfaser und WAN leiten wie Ethernet. Beim Start kann NetLab bei GitHub nach einer neueren Version fragen. Der Installer startet erst nach Bestätigung.
             """));
     }
 
@@ -793,6 +886,7 @@ public sealed class Lage
     public double Rechts { get; set; } = 320;
     public double Unten { get; set; } = 260;
     public string Bereich { get; set; } = "werkstatt";
+    public bool UpdateBeimStart { get; set; } = true;
     public List<string> Letzte { get; set; } = new();
 }
 
