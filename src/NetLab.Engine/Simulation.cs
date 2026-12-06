@@ -2,10 +2,9 @@ namespace NetLab.Engine;
 
 /// <summary>
 /// Ereignisbasierte Simulation. Es werden keine Sockets geöffnet und keine Pakete
-/// in das physische Netzwerk gesendet. VLAN, DHCP, DNS, NAT und Firewall sind
-/// in Version 0.1.0 nicht Bestandteil der Engine.
+/// in das physische Netzwerk gesendet.
 /// </summary>
-public static class Simulator
+public static partial class Simulator
 {
     public const int StandardTtl = 64;
 
@@ -96,7 +95,7 @@ public static class Simulator
         return meldungen;
     }
 
-    sealed class Lauf
+    sealed partial class Lauf
     {
         readonly Projekt projekt;
         readonly Laufzustand zustand;
@@ -137,7 +136,7 @@ public static class Simulator
             if (!port.Aktiv)
                 return Fertig("Die Schnittstelle " + port.Name + " an " + von.Name + " ist deaktiviert.");
             if (port.Modus == AdressModus.Dhcp && !port.HatIpv4)
-                return Fertig(von.Name + " hat keine Adresse. DHCP wird in Version 0.1.0 nicht simuliert, deshalb bleibt die Schnittstelle ohne IPv4.");
+                return Fertig(von.Name + " hat keine IPv4-Adresse. ipconfig /renew fragt einen DHCP-Server im selben VLAN. Ohne Angebot bleibt die Schnittstelle leer.");
             if (!port.HatIpv4 || !Ipv4.Versuchen(port.Ipv4, out var eigene))
                 return Fertig(von.Name + " hat keine gültige IPv4-Adresse.");
             if (!Ipv4.IstGueltigesPraefix(port.Praefix))
@@ -258,7 +257,7 @@ public static class Simulator
             if (anderes == null) return;
             laufzeit += 1;
             Notiz(von, rahmen.Art, von.Name + " " + port.Name + " → " + anderes.Name + " " + andererPort, false, null, von.Id, anderes.Id, Info(rahmen));
-            Empfangen(anderes, andererPort, rahmen);
+            Empfangen(anderes, andererPort, rahmen.Kopie());
         }
 
         void Empfangen(Geraet geraet, string portName, Rahmen rahmen)
@@ -269,28 +268,64 @@ public static class Simulator
 
         void AnSwitch(Geraet sw, string portName, Rahmen rahmen)
         {
+            var eingang = sw.Port(portName);
+            if (eingang == null || !eingang.Aktiv) return;
+            var vlan = rahmen.Vlan;
+            if (eingang.VlanModus == PortModus.Access)
+            {
+                var soll = eingang.Vlan == 0 ? 1 : eingang.Vlan;
+                if (vlan != 0 && vlan != soll)
+                {
+                    Notiz(sw, "VLAN", "Access-Port " + eingang.Name + " gehört zu VLAN " + soll + ", der Rahmen trägt VLAN " + vlan + ".", true, "VLAN", null, null, Info(rahmen));
+                    return;
+                }
+                vlan = soll;
+            }
+            else
+            {
+                if (vlan == 0) vlan = eingang.NativeVlan == 0 ? 1 : eingang.NativeVlan;
+                if (!TraegtVlan(eingang, vlan))
+                {
+                    Notiz(sw, "VLAN", "Trunk " + eingang.Name + " trägt VLAN " + vlan + " nicht.", true, "VLAN", null, null, Info(rahmen));
+                    return;
+                }
+            }
+            rahmen.Vlan = vlan;
             var tabelle = Tabelle(sw.Id);
+            var schluessel = vlan + "|" + rahmen.QuellMac;
             if (!IstBroadcast(rahmen.QuellMac))
-                tabelle[rahmen.QuellMac] = portName;
+                tabelle[schluessel] = portName;
             if (!gesehen.Add((sw.Id, rahmen.Id)))
             {
                 Notiz(sw, rahmen.Art, "Der Rahmen wurde hier schon weitergeleitet. So entsteht keine Schleife.", true, "Schleife verhindert", null, null, Info(rahmen));
                 return;
             }
-            if (IstBroadcast(rahmen.ZielMac) || !tabelle.TryGetValue(rahmen.ZielMac, out var zielPort))
+            var zielSchluessel = vlan + "|" + rahmen.ZielMac;
+            if (IstBroadcast(rahmen.ZielMac) || !tabelle.TryGetValue(zielSchluessel, out var zielPort))
             {
                 Notiz(sw, "Ethernet", IstBroadcast(rahmen.ZielMac)
-                    ? "Broadcast wird an alle anderen aktiven Ports geflutet."
-                    : "Unbekannte Ziel-MAC. Der Rahmen wird geflutet.", false, null, null, null, Info(rahmen));
-                foreach (var port in sw.Schnittstellen.Where(p => p.Aktiv && !p.Name.Equals(portName, StringComparison.OrdinalIgnoreCase)))
+                    ? "Broadcast in VLAN " + vlan + " wird an die anderen Ports dieses VLANs geflutet."
+                    : "Unbekannte Ziel-MAC in VLAN " + vlan + ". Der Rahmen wird in diesem VLAN geflutet.", false, null, null, null, Info(rahmen));
+                foreach (var port in sw.Schnittstellen.Where(p => p.Aktiv && !p.Name.Equals(portName, StringComparison.OrdinalIgnoreCase) && TraegtVlan(p, vlan)))
                     Senden(sw.Id, port.Name, rahmen, flutPort: true);
                 return;
             }
-            if (!zielPort.Equals(portName, StringComparison.OrdinalIgnoreCase))
-            {
-                Notiz(sw, "Ethernet", "MAC-Tabelle: " + rahmen.ZielMac + " liegt an " + zielPort + ".", false, null, null, null, Info(rahmen));
-                Senden(sw.Id, zielPort, rahmen);
-            }
+            var ziel = sw.Port(zielPort);
+            if (ziel == null || !TraegtVlan(ziel, vlan) || zielPort.Equals(portName, StringComparison.OrdinalIgnoreCase))
+                return;
+            Notiz(sw, "Ethernet", "MAC-Tabelle: " + rahmen.ZielMac + " liegt an " + zielPort + ", VLAN " + vlan + ".", false, null, null, null, Info(rahmen));
+            Senden(sw.Id, zielPort, rahmen);
+        }
+
+        static bool TraegtVlan(Schnittstelle port, int vlan)
+        {
+            if (port.VlanModus == PortModus.Access)
+                return (port.Vlan == 0 ? 1 : port.Vlan) == vlan;
+            if ((port.NativeVlan == 0 ? 1 : port.NativeVlan) == vlan) return true;
+            if (string.IsNullOrWhiteSpace(port.ErlaubteVlans)) return true;
+            foreach (var teil in port.ErlaubteVlans.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                if (int.TryParse(teil, out var nummer) && nummer == vlan) return true;
+            return false;
         }
 
         void AnKnoten(Geraet geraet, string portName, Rahmen rahmen)
@@ -329,11 +364,47 @@ public static class Simulator
 
             if (!port.Mac.Equals(rahmen.ZielMac, StringComparison.OrdinalIgnoreCase) && !IstBroadcast(rahmen.ZielMac))
                 return;
+            if (rahmen.L4 == "DHCP" || rahmen.Art == "DHCP")
+            {
+                BearbeiteDhcp(geraet, port, rahmen);
+                return;
+            }
+            if (rahmen.L4 == "ND" || rahmen.Art == "ND")
+            {
+                BearbeiteNd(geraet, port, rahmen);
+                return;
+            }
+            if (rahmen.Art == "IPv6")
+            {
+                BearbeiteIpv6(geraet, port, rahmen);
+                return;
+            }
+            if (geraet.NatAktiv && NatZurueck(geraet, rahmen))
+            {
+                Notiz(geraet, "NAT", "Antwort an " + rahmen.ZielIp + " wird vor der lokalen Annahme zurückübersetzt.", false, null, null, null, Info(rahmen));
+                Weiterleiten(geraet, port, rahmen);
+                return;
+            }
             if (!port.HatIpv4 || !Ipv4.Versuchen(rahmen.ZielIp, out var zielIp) || !Ipv4.Versuchen(port.Ipv4, out var eigene))
                 return;
+            if (!Darf(geraet, rahmen))
+            {
+                Notiz(geraet, "Firewall", grund ?? "Die Regel verwirft das Paket.", true, "Gefiltert", null, null, Info(rahmen));
+                return;
+            }
 
             var fuerMich = zielIp.Wert == eigene.Wert
                 || geraet.IstRouter && geraet.Schnittstellen.Any(s => s.HatIpv4 && s.Ipv4 == rahmen.ZielIp);
+            if (fuerMich && rahmen.L4 == "TCP")
+            {
+                BearbeiteTcp(geraet, port, rahmen);
+                return;
+            }
+            if (fuerMich && rahmen.L4 == "UDP")
+            {
+                BearbeiteUdp(geraet, port, rahmen);
+                return;
+            }
             if (fuerMich && rahmen.IcmpTyp == 8)
             {
                 Notiz(geraet, "ICMP", "ICMP Echo Request für " + rahmen.ZielIp + " angenommen.", false, null, null, null, Info(rahmen));
@@ -361,6 +432,11 @@ public static class Simulator
 
         void Weiterleiten(Geraet router, Schnittstelle eingang, Rahmen rahmen)
         {
+            if (!Darf(router, rahmen))
+            {
+                Notiz(router, "Firewall", grund ?? "Die Regel verwirft das Paket.", true, "Gefiltert", null, null, Info(rahmen));
+                return;
+            }
             if (rahmen.Ttl <= 1)
             {
                 Notiz(router, "ICMP", "TTL ist abgelaufen. Router sendet Time Exceeded.", true, "TTL abgelaufen", null, null, Info(rahmen));
@@ -380,6 +456,8 @@ public static class Simulator
             var mac = Aufloesen(router, ausgang, hop);
             if (mac == null) return;
             var weiter = NeuerIpRahmen(ausgang.Mac, mac, rahmen.QuellIp ?? "", rahmen.ZielIp ?? "", rahmen.Ttl - 1, rahmen.IcmpTyp, rahmen.Kennung);
+            UebernimmTransport(weiter, rahmen);
+            NatAufEgress(router, ausgang, weiter);
             Senden(router.Id, ausgang.Name, weiter);
         }
 
@@ -493,7 +571,8 @@ public static class Simulator
                 Ttl = ttl,
                 IcmpTyp = icmp,
                 Kennung = id,
-                Groesse = 62
+                Groesse = 62,
+                L4 = "ICMP"
             };
 
         void Notiz(Geraet geraet, string protokoll, string text, bool verworfen, string? warum, string? von, string? nach, PaketInfo? paket)
@@ -503,10 +582,39 @@ public static class Simulator
 
         static bool IstBroadcast(string mac) => mac.Equals("FF-FF-FF-FF-FF-FF", StringComparison.OrdinalIgnoreCase);
 
-        static PaketInfo Info(Rahmen r) => new(
-            r.Art == "ARP" ? "ARP" : r.IcmpTyp switch { 8 => "ICMP Echo Request", 0 => "ICMP Echo Reply", 11 => "ICMP Time Exceeded", _ => "IPv4" },
-            r.QuellIp, r.ZielIp, r.QuellMac, r.ZielMac, null, null, r.Art == "IPv4" ? r.Ttl : null, r.Groesse, null,
-            r.Art == "ARP" ? "Ethernet + ARP" : "Ethernet + IPv4 + ICMP");
+        static PaketInfo Info(Rahmen r)
+        {
+            var name = r.L4 switch
+            {
+                "DHCP" => "DHCP " + r.DhcpOp,
+                "TCP" => "TCP",
+                "UDP" => r.ZielPort == 53 || r.QuellPort == 53 ? "DNS" : "UDP",
+                "ND" => "ND",
+                "ARP" => "ARP",
+                _ when r.Art == "ARP" => "ARP",
+                _ when r.Art == "IPv6" => r.IcmpTyp == 129 ? "ICMPv6 Echo Reply" : "ICMPv6 Echo Request",
+                _ => r.IcmpTyp switch { 8 => "ICMP Echo Request", 0 => "ICMP Echo Reply", 11 => "ICMP Time Exceeded", _ => "IPv4" }
+            };
+            var header = r.L4 switch
+            {
+                "DHCP" => "Ethernet + IPv4 + UDP + DHCP",
+                "TCP" => "Ethernet + IPv4 + TCP",
+                "UDP" => r.ZielPort == 53 || r.QuellPort == 53 ? "Ethernet + IPv4 + UDP + DNS" : "Ethernet + IPv4 + UDP",
+                "ND" => "Ethernet + IPv6 + ND",
+                "ARP" => "Ethernet + ARP",
+                _ when r.Art == "ARP" => "Ethernet + ARP",
+                _ when r.Art == "IPv6" => "Ethernet + IPv6 + ICMPv6",
+                _ => "Ethernet + IPv4 + ICMP"
+            };
+            return new PaketInfo(
+                name, r.QuellIp, r.ZielIp, r.QuellMac, r.ZielMac,
+                r.QuellPort > 0 ? r.QuellPort : null,
+                r.ZielPort > 0 ? r.ZielPort : null,
+                r.Art is "IPv4" or "IPv6" ? r.Ttl : null,
+                r.Groesse,
+                r.Vlan > 0 ? r.Vlan : null,
+                header);
+        }
 
         static PaketInfo Paket(Geraet g, Schnittstelle p, Ipv4 a, Ipv4 b, string name, int ttl)
             => new(name, a.Text, b.Text, p.Mac, p.Mac, null, null, ttl, 42, null, "lokal, ohne Ethernet-Rahmen");
@@ -525,6 +633,47 @@ public static class Simulator
         public int Ttl;
         public int Kennung;
         public int Groesse;
+        public string L4 = "";
+        public int Vlan;
+        public int QuellPort;
+        public int ZielPort;
+        public int TcpFlags;
+        public string DhcpOp = "";
+        public string DhcpWunsch = "";
+        public string DhcpGateway = "";
+        public string DhcpDns = "";
+        public int DhcpPraefix;
+        public string DnsName = "";
+        public string? DnsAdresse;
+        public bool DnsNx;
+
+        public Rahmen Kopie() => new()
+        {
+            Id = Id,
+            QuellMac = QuellMac,
+            ZielMac = ZielMac,
+            Art = Art,
+            QuellIp = QuellIp,
+            ZielIp = ZielIp,
+            ArpAntwort = ArpAntwort,
+            IcmpTyp = IcmpTyp,
+            Ttl = Ttl,
+            Kennung = Kennung,
+            Groesse = Groesse,
+            L4 = L4,
+            Vlan = Vlan,
+            QuellPort = QuellPort,
+            ZielPort = ZielPort,
+            TcpFlags = TcpFlags,
+            DhcpOp = DhcpOp,
+            DhcpWunsch = DhcpWunsch,
+            DhcpGateway = DhcpGateway,
+            DhcpDns = DhcpDns,
+            DhcpPraefix = DhcpPraefix,
+            DnsName = DnsName,
+            DnsAdresse = DnsAdresse,
+            DnsNx = DnsNx
+        };
     }
 
     readonly record struct EinzelEcho(bool EchoAntwort, bool ZeitUeberschritten, string? AntwortIp, int LaufzeitMs, string? Grund, IReadOnlyList<Schritt> Schritte);

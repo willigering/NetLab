@@ -124,7 +124,7 @@ public partial class MainWindow : Window
         var geladen = ProjektDatei.Laden(File.ReadAllText(pfad));
         var pruef = Simulator.Ping(geladen, new Laufzustand(), geladen.Geraete.First(g => g.Name == "PC-01").Id, "192.168.20.10", 1);
         if (!pruef.Erfolgreich) return "Gespeichertes Projekt antwortet nicht: " + pruef.Detail;
-        if (Lernen.Lektionen.Count != 8) return "Lektionen: " + Lernen.Lektionen.Count;
+        if (Lernen.Lektionen.Count != 12) return "Lektionen: " + Lernen.Lektionen.Count;
         return "ok";
     }
 
@@ -348,7 +348,7 @@ public partial class MainWindow : Window
     void BauePalette()
     {
         Palette.Children.Clear();
-        foreach (var art in new[] { GeraeteArt.Pc, GeraeteArt.Server, GeraeteArt.Switch, GeraeteArt.Router })
+        foreach (var art in new[] { GeraeteArt.Pc, GeraeteArt.Server, GeraeteArt.Switch, GeraeteArt.Router, GeraeteArt.Firewall, GeraeteArt.AccessPoint })
         {
             var zeile = new Border
             {
@@ -373,7 +373,9 @@ public partial class MainWindow : Window
                     GeraeteArt.Pc => "PC",
                     GeraeteArt.Server => "Server",
                     GeraeteArt.Switch => "Switch",
-                    _ => "Router"
+                    GeraeteArt.Router => "Router",
+                    GeraeteArt.Firewall => "Firewall",
+                    _ => "Access Point"
                 },
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(8, 0, 0, 0)
@@ -518,6 +520,8 @@ public partial class MainWindow : Window
             GeraeteArt.Pc => "#1597D4",
             GeraeteArt.Server => "#00D9DF",
             GeraeteArt.Switch => "#22C55E",
+            GeraeteArt.Firewall => "#EF4444",
+            GeraeteArt.AccessPoint => "#E0B15C",
             _ => "#F59E0B"
         };
         var flaeche = new Canvas { Width = 32, Height = 32 };
@@ -555,12 +559,12 @@ public partial class MainWindow : Window
             Canvas.SetTop(flaeche.Children[0], 5);
             flaeche.Children.Add(new TextBlock
             {
-                Text = "R",
+                Text = art switch { GeraeteArt.Firewall => "FW", GeraeteArt.AccessPoint => "AP", _ => "R" },
                 Foreground = pinsel,
                 FontWeight = FontWeights.Bold,
-                FontSize = 12
+                FontSize = art == GeraeteArt.Firewall ? 9 : 12
             });
-            Canvas.SetLeft(flaeche.Children[1], 11);
+            Canvas.SetLeft(flaeche.Children[1], art == GeraeteArt.Firewall ? 6 : 11);
             Canvas.SetTop(flaeche.Children[1], 7);
         }
         return flaeche;
@@ -830,6 +834,41 @@ public partial class MainWindow : Window
                 }
             };
             EigenschaftHost.Children.Add(wahl);
+            EigenschaftHost.Children.Add(Beschriftung("Leitung"));
+            var artWahl = new ComboBox { Margin = new Thickness(0, 2, 0, 8) };
+            ComboBoxItem? artGewaehlt = null;
+            foreach (var art in new[] { KabelArt.Ethernet, KabelArt.Glasfaser, KabelArt.Wan, KabelArt.Wlan })
+            {
+                var eintrag = new ComboBoxItem { Content = art.ToString(), Tag = art };
+                artWahl.Items.Add(eintrag);
+                if (art == kabel.Art) artGewaehlt = eintrag;
+            }
+            artWahl.SelectedItem = artGewaehlt;
+            artWahl.SelectionChanged += (_, _) =>
+            {
+                if (artWahl.SelectedItem is not ComboBoxItem item || item.Tag is not KabelArt neu || neu == kabel.Art) return;
+                var pa = projekt.Finde(kabel.GeraetA)?.Port(kabel.PortA);
+                var pb = projekt.Finde(kabel.GeraetB)?.Port(kabel.PortB);
+                var funk = (pa?.IstFunk ?? false) || (pb?.IstFunk ?? false);
+                if (neu == KabelArt.Wlan && !funk)
+                {
+                    Status("Ein WLAN-Kabel braucht einen WLAN-Anschluss am Access Point.");
+                    artWahl.SelectedItem = artGewaehlt;
+                    return;
+                }
+                if (neu != KabelArt.Wlan && funk)
+                {
+                    Status("Ein Funkanschluss bleibt ein WLAN-Kabel.");
+                    artWahl.SelectedItem = artGewaehlt;
+                    return;
+                }
+                kabel.Art = neu;
+                Merken();
+                Status(neu is KabelArt.Glasfaser or KabelArt.Wan
+                    ? "Glasfaser und WAN werden wie Ethernet weitergeleitet. Dämpfung und Provider werden nicht simuliert."
+                    : "Leitungsart geändert.");
+            };
+            EigenschaftHost.Children.Add(artWahl);
             EigenschaftHost.Children.Add(Info("Grün aktiv, Gelb initialisiert, Rot unterbrochen, Grau deaktiviert."));
             return;
         }
@@ -887,8 +926,22 @@ public partial class MainWindow : Window
         };
         EigenschaftHost.Children.Add(modus);
         EigenschaftHost.Children.Add(Info(port.Modus == AdressModus.Dhcp
-            ? "Ein DHCP-Server ist in 0.1.0 nicht vorhanden. Die Schnittstelle bekommt keine Adresse."
+            ? "ipconfig /renew oder die Schaltfläche fragt einen DHCP-Server im selben VLAN. Ohne Angebot bleibt das Feld leer."
             : "Die Adresse gilt, sobald das Feld verlassen wird."));
+        if (port.Modus == AdressModus.Dhcp)
+        {
+            var anfragen = new Button { Content = "Adresse anfragen", Style = (Style)FindResource("AktionsKnopf"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 8) };
+            anfragen.Click += (_, _) =>
+            {
+                var antwort = Terminal.Ausfuehren(projekt, zustand, geraet.Id, "ipconfig /renew");
+                Merken();
+                ZeichneAlles();
+                Status(antwort.Text.Replace('\n', ' '));
+                ZeigeEigenschaften();
+            };
+            EigenschaftHost.Children.Add(anfragen);
+            if (port.HatIpv4) EigenschaftHost.Children.Add(Info("Aktuelle Adresse " + port.Ipv4 + "/" + port.Praefix));
+        }
         if (port.Modus == AdressModus.Statisch)
         {
             Adressfelder(port, mitGateway: true);
@@ -900,12 +953,134 @@ public partial class MainWindow : Window
                     + (broadcast == null ? ". Kein Broadcast bei /" + port.Praefix + "." : ". Broadcast " + broadcast.Value.Text + ".")));
             }
         }
-        EigenschaftHost.Children.Add(Info("IPv6 wird in 0.1.0 nicht konfiguriert."));
+        Ipv6Felder(port);
+        if (geraet.Art == GeraeteArt.Server) ServerDienste(geraet);
+    }
+
+    void Ipv6Felder(Schnittstelle port)
+    {
+        EigenschaftHost.Children.Add(Beschriftung("IPv6, statisch"));
+        var ip = Feld(port.Ipv6);
+        ip.LostFocus += (_, _) =>
+        {
+            var text = ip.Text.Trim();
+            if (text.Length == 0)
+            {
+                if (port.Ipv6.Length == 0) return;
+                port.Ipv6 = "";
+                AdresseNeu();
+                return;
+            }
+            if (!Ipv6.Versuchen(text, out var adresse))
+            {
+                Status("Keine gültige IPv6-Adresse. SLAAC und DHCPv6 vergeben hier keine.");
+                ip.Text = port.Ipv6;
+                return;
+            }
+            if (port.Ipv6 == adresse.Text) return;
+            port.Ipv6 = adresse.Text;
+            AdresseNeu();
+        };
+        EigenschaftHost.Children.Add(ip);
+        var gateway = Feld(port.Gateway6);
+        gateway.LostFocus += (_, _) =>
+        {
+            var text = gateway.Text.Trim();
+            if (text.Length == 0) { port.Gateway6 = ""; AdresseNeu(); return; }
+            if (!Ipv6.Versuchen(text, out var adresse)) { Status("Gateway6 ist keine IPv6-Adresse."); gateway.Text = port.Gateway6; return; }
+            port.Gateway6 = adresse.Text;
+            AdresseNeu();
+        };
+        EigenschaftHost.Children.Add(Beschriftung("Gateway6"));
+        EigenschaftHost.Children.Add(gateway);
+        EigenschaftHost.Children.Add(Info("Präfix " + port.Ipv6Praefix + ". SLAAC und DHCPv6 sind nicht simuliert. ping6 nutzt die Adresse."));
+    }
+
+    void ServerDienste(Geraet geraet)
+    {
+        EigenschaftHost.Children.Add(Beschriftung("Dienste"));
+        DienstSchalter("HTTP 80, nur Handshake", geraet.Http, wert => geraet.Http = wert);
+        DienstSchalter("HTTPS 443, ohne TLS-Inhalt", geraet.Https, wert => geraet.Https = wert);
+        DienstSchalter("FTP 21, ohne Datei", geraet.Ftp, wert => geraet.Ftp = wert);
+        EigenschaftHost.Children.Add(Beschriftung("DNS-Einträge"));
+        if (geraet.DnsEintraege.Count == 0) EigenschaftHost.Children.Add(Info("Kein Name. nslookup erfindet keinen."));
+        foreach (var eintrag in geraet.DnsEintraege.ToList())
+        {
+            var zeile = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
+            zeile.Children.Add(new TextBlock { Text = eintrag.Name + " → " + eintrag.Adresse, VerticalAlignment = VerticalAlignment.Center });
+            var weg = new Button { Content = "Entfernen", Style = (Style)FindResource("AktionsKnopf"), HorizontalAlignment = HorizontalAlignment.Right };
+            DockPanel.SetDock(weg, Dock.Right);
+            var fest = eintrag;
+            weg.Click += (_, _) => { geraet.DnsEintraege.Remove(fest); Merken(); ZeigeEigenschaften(); };
+            zeile.Children.Add(weg);
+            EigenschaftHost.Children.Add(zeile);
+        }
+        var name = Feld("");
+        var adresse = Feld("");
+        var hinzu = new Button { Content = "DNS-Eintrag", Style = (Style)FindResource("AktionsKnopf"), HorizontalAlignment = HorizontalAlignment.Left };
+        hinzu.Click += (_, _) =>
+        {
+            if (name.Text.Trim().Length == 0 || !Ipv4.Versuchen(adresse.Text, out var ip))
+            {
+                Status("Der Eintrag braucht einen Namen und eine IPv4-Adresse.");
+                return;
+            }
+            geraet.DnsEintraege.Add(new DnsEintrag { Name = name.Text.Trim(), Adresse = ip.Text });
+            Merken();
+            ZeigeEigenschaften();
+        };
+        EigenschaftHost.Children.Add(name);
+        EigenschaftHost.Children.Add(adresse);
+        EigenschaftHost.Children.Add(hinzu);
+        EigenschaftHost.Children.Add(Beschriftung("DHCP-Pool"));
+        var start = Feld(geraet.Dhcp?.Start ?? "");
+        var ende = Feld(geraet.Dhcp?.Ende ?? "");
+        var gw = Feld(geraet.Dhcp?.Gateway ?? "");
+        var dns = Feld(geraet.Dhcp?.Dns ?? "");
+        var vlan = Feld((geraet.Dhcp?.Vlan ?? 1).ToString());
+        var pool = new Button { Content = "Pool übernehmen", Style = (Style)FindResource("AktionsKnopf"), HorizontalAlignment = HorizontalAlignment.Left };
+        pool.Click += (_, _) =>
+        {
+            if (!Ipv4.Versuchen(start.Text, out var von) || !Ipv4.Versuchen(ende.Text, out var bis) || !int.TryParse(vlan.Text.Trim(), out var id) || id < 1 || id > 4094)
+            {
+                Status("Der Pool braucht Start, Ende und eine VLAN-ID von 1 bis 4094.");
+                return;
+            }
+            geraet.Dhcp = new DhcpPool
+            {
+                Netz = Ipv4.Netz(von, 24).Text,
+                Praefix = 24,
+                Start = von.Text,
+                Ende = bis.Text,
+                Gateway = Ipv4.Versuchen(gw.Text, out var gateway) ? gateway.Text : "",
+                Dns = Ipv4.Versuchen(dns.Text, out var server) ? server.Text : "",
+                Vlan = id
+            };
+            Merken();
+            Status("DHCP-Pool " + von.Text + " bis " + bis.Text + " in VLAN " + id + ".");
+        };
+        EigenschaftHost.Children.Add(start);
+        EigenschaftHost.Children.Add(ende);
+        EigenschaftHost.Children.Add(gw);
+        EigenschaftHost.Children.Add(dns);
+        EigenschaftHost.Children.Add(vlan);
+        EigenschaftHost.Children.Add(pool);
+        EigenschaftHost.Children.Add(Info("Der Server antwortet nur im VLAN des Pools und nur im eigenen IPv4-Netz. Ein Relay gibt es nicht."));
+    }
+
+    void DienstSchalter(string text, bool an, Action<bool> setzen)
+    {
+        var kasten = new CheckBox { Content = text, IsChecked = an, Margin = new Thickness(0, 2, 0, 0) };
+        kasten.Checked += (_, _) => { setzen(true); Merken(); };
+        kasten.Unchecked += (_, _) => { setzen(false); Merken(); };
+        EigenschaftHost.Children.Add(kasten);
     }
 
     void SwitchFelder(Geraet geraet)
     {
-        EigenschaftHost.Children.Add(Info("Dieser Switch bewertet Ethernet-Rahmen. IP-Adressen an seinen Ports hätten keine Wirkung und fehlen deshalb."));
+        EigenschaftHost.Children.Add(Info(geraet.Art == GeraeteArt.AccessPoint
+            ? "Der Access Point schaltet auf Schicht 2. Ein WLAN-Port verbindet genau ein Gerät. Verschlüsselung und das Funkfeld werden nicht simuliert."
+            : "Der Switch bewertet Ethernet-Rahmen und das VLAN. IP-Adressen an seinen Ports hätten keine Wirkung und fehlen deshalb. Spanning Tree ist nicht simuliert."));
         foreach (var port in geraet.Schnittstellen)
         {
             var kabel = projekt.BelegterPort(geraet.Id, port.Name);
@@ -915,13 +1090,18 @@ public partial class MainWindow : Window
             aktiv.Checked += (_, _) => SchnittstelleAktiv(ziel, true);
             aktiv.Unchecked += (_, _) => SchnittstelleAktiv(ziel, false);
             EigenschaftHost.Children.Add(aktiv);
+            if (!port.IstFunk) VlanZeile(ziel);
         }
         EigenschaftHost.Children.Add(Beschriftung("MAC-Tabelle"));
         if (!zustand.MacTabellen.TryGetValue(geraet.Id, out var tabelle) || tabelle.Count == 0)
             EigenschaftHost.Children.Add(Info("Noch leer. Sie entsteht, wenn ein Rahmen den Switch durchläuft, und steht nicht in der Projektdatei."));
         else
             foreach (var eintrag in tabelle.OrderBy(e => e.Value))
-                EigenschaftHost.Children.Add(Info(eintrag.Key + " an " + eintrag.Value));
+            {
+                var teile = eintrag.Key.Split('|');
+                var text = teile.Length == 2 ? "VLAN " + teile[0] + "  " + teile[1] + " an " + eintrag.Value : eintrag.Key + " an " + eintrag.Value;
+                EigenschaftHost.Children.Add(Info(text));
+            }
     }
 
     void RouterFelder(Geraet geraet)
@@ -941,6 +1121,7 @@ public partial class MainWindow : Window
             aktiv.Unchecked += (_, _) => SchnittstelleAktiv(ziel, false);
             EigenschaftHost.Children.Add(aktiv);
             Adressfelder(port, mitGateway: false);
+            Ipv6Felder(port);
         }
         EigenschaftHost.Children.Add(Beschriftung("Statische Routen"));
         if (geraet.Routen.Count == 0)
@@ -983,7 +1164,99 @@ public partial class MainWindow : Window
             ZeigeEigenschaften();
         };
         EigenschaftHost.Children.Add(hinzu);
-        EigenschaftHost.Children.Add(Info("Der nächste Hop muss in 0.1.0 direkt an einem Interface dieses Routers erreichbar sein. NAT und Zugriffslisten gibt es nicht."));
+        EigenschaftHost.Children.Add(Info(geraet.Art == GeraeteArt.Firewall
+            ? "Ohne passende Erlauben-Regel wird verworfen. Eine erlaubte Anfrage darf die Antwort zurück. Das ist keine vollständige Stateful Inspection."
+            : "Ohne Regeln leitet der Router weiter. Der nächste Hop muss direkt an einem Interface erreichbar sein."));
+        var nat = new CheckBox { Content = "NAT auf der äußeren Schnittstelle", IsChecked = geraet.NatAktiv, Margin = new Thickness(0, 8, 0, 0) };
+        nat.Checked += (_, _) => { geraet.NatAktiv = true; Merken(); };
+        nat.Unchecked += (_, _) => { geraet.NatAktiv = false; Merken(); };
+        EigenschaftHost.Children.Add(nat);
+        var aussen = Feld(geraet.NatAussen);
+        aussen.LostFocus += (_, _) => { geraet.NatAussen = aussen.Text.Trim(); Merken(); };
+        EigenschaftHost.Children.Add(Beschriftung("Äußere Schnittstelle, zum Beispiel Gi0/1"));
+        EigenschaftHost.Children.Add(aussen);
+        EigenschaftHost.Children.Add(Beschriftung("Regeln, erste passende gewinnt"));
+        if (geraet.Filter.Count == 0) EigenschaftHost.Children.Add(Info(geraet.Art == GeraeteArt.Firewall ? "Noch keine Regel. Alles wird verworfen." : "Noch keine Regel. Alles wird geleitet."));
+        foreach (var regel in geraet.Filter.ToList())
+        {
+            var zeile = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
+            zeile.Children.Add(new TextBlock
+            {
+                Text = regel.Aktion + " " + regel.Transport + (regel.ZielPort == 0 ? "" : " Zielport " + regel.ZielPort),
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            var weg = new Button { Content = "Entfernen", Style = (Style)FindResource("AktionsKnopf"), HorizontalAlignment = HorizontalAlignment.Right };
+            DockPanel.SetDock(weg, Dock.Right);
+            var fest = regel;
+            weg.Click += (_, _) => { geraet.Filter.Remove(fest); Merken(); ZeigeEigenschaften(); };
+            zeile.Children.Add(weg);
+            EigenschaftHost.Children.Add(zeile);
+        }
+        var aktion = new ComboBox { Margin = new Thickness(0, 2, 0, 4) };
+        aktion.Items.Add(new ComboBoxItem { Content = "Erlauben", Tag = FilterAktion.Erlauben });
+        aktion.Items.Add(new ComboBoxItem { Content = "Verbieten", Tag = FilterAktion.Verbieten });
+        aktion.SelectedIndex = 0;
+        var transport = new ComboBox { Margin = new Thickness(0, 2, 0, 4) };
+        transport.Items.Add(new ComboBoxItem { Content = "ICMP", Tag = TransportArt.Icmp });
+        transport.Items.Add(new ComboBoxItem { Content = "TCP", Tag = TransportArt.Tcp });
+        transport.Items.Add(new ComboBoxItem { Content = "UDP", Tag = TransportArt.Udp });
+        transport.Items.Add(new ComboBoxItem { Content = "Beliebig", Tag = TransportArt.Beliebig });
+        transport.SelectedIndex = 0;
+        var zielPort = Feld("0");
+        var regelHinzu = new Button { Content = "Regel hinzufügen", Style = (Style)FindResource("AktionsKnopf"), HorizontalAlignment = HorizontalAlignment.Left };
+        regelHinzu.Click += (_, _) =>
+        {
+            if (aktion.SelectedItem is not ComboBoxItem aktionItem || aktionItem.Tag is not FilterAktion tun) return;
+            if (transport.SelectedItem is not ComboBoxItem transportItem || transportItem.Tag is not TransportArt art) return;
+            if (!int.TryParse(zielPort.Text.Trim(), out var portNummer) || portNummer < 0 || portNummer > 65535)
+            {
+                Status("Der Zielport ist 0 für jeden Port oder eine Zahl bis 65535.");
+                return;
+            }
+            geraet.Filter.Add(new FilterRegel { Aktion = tun, Transport = art, ZielPort = portNummer });
+            Merken();
+            ZeigeEigenschaften();
+        };
+        EigenschaftHost.Children.Add(aktion);
+        EigenschaftHost.Children.Add(transport);
+        EigenschaftHost.Children.Add(Beschriftung("Zielport, 0 bedeutet jeder Port"));
+        EigenschaftHost.Children.Add(zielPort);
+        EigenschaftHost.Children.Add(regelHinzu);
+    }
+
+    void VlanZeile(Schnittstelle port)
+    {
+        var zeile = new DockPanel { Margin = new Thickness(12, 0, 0, 4) };
+        var modus = new ComboBox { Width = 90, Margin = new Thickness(0, 0, 6, 0) };
+        modus.Items.Add(new ComboBoxItem { Content = "Access", Tag = PortModus.Access });
+        modus.Items.Add(new ComboBoxItem { Content = "Trunk", Tag = PortModus.Trunk });
+        modus.SelectedIndex = port.VlanModus == PortModus.Trunk ? 1 : 0;
+        var nummer = new TextBox { Text = port.Vlan.ToString(), Width = 48 };
+        modus.SelectionChanged += (_, _) =>
+        {
+            if (modus.SelectedItem is ComboBoxItem item && item.Tag is PortModus neu && neu != port.VlanModus)
+            {
+                port.VlanModus = neu;
+                Merken();
+                zustand.Leeren();
+            }
+        };
+        nummer.LostFocus += (_, _) =>
+        {
+            if (!int.TryParse(nummer.Text.Trim(), out var id) || id < 1 || id > 4094)
+            {
+                Status("Die VLAN-ID liegt zwischen 1 und 4094.");
+                nummer.Text = port.Vlan.ToString();
+                return;
+            }
+            if (id == port.Vlan) return;
+            port.Vlan = id;
+            Merken();
+            zustand.Leeren();
+        };
+        zeile.Children.Add(modus);
+        zeile.Children.Add(nummer);
+        EigenschaftHost.Children.Add(zeile);
     }
 
     void Adressfelder(Schnittstelle port, bool mitGateway)
@@ -1280,7 +1553,11 @@ public partial class MainWindow : Window
             Welt.Children.Add(paketPunkt);
         }
         paketPunkt.Visibility = Visibility.Visible;
-        paketPunkt.Fill = schritt.Protokoll.Contains("ARP", StringComparison.OrdinalIgnoreCase) ? (Brush)FindResource("Warn") : (Brush)FindResource("Ok");
+        paketPunkt.Fill = schritt.Protokoll.Contains("ARP", StringComparison.OrdinalIgnoreCase) || schritt.Protokoll.Contains("ND", StringComparison.OrdinalIgnoreCase)
+            ? (Brush)FindResource("Warn")
+            : schritt.Protokoll.Contains("DHCP", StringComparison.OrdinalIgnoreCase) || schritt.Protokoll.Contains("DNS", StringComparison.OrdinalIgnoreCase)
+                ? (Brush)FindResource("Blau")
+                : (Brush)FindResource("Ok");
         var x1 = von.X + KartenBreite / 2;
         var y1 = von.Y + KartenHoehe / 2;
         var x2 = nach.X + KartenBreite / 2;
@@ -1418,6 +1695,10 @@ public partial class MainWindow : Window
         zeilen.Add("Größe: " + paket.Groesse + " Byte, didaktisch angesetzt");
         if (paket.Vlan != null) zeilen.Add("VLAN-ID: " + paket.Vlan);
         zeilen.Add("Header: " + paket.Header);
+        var schichten = OsiBezug.AktiveSchichten(schritt);
+        string[] namen = ["", "Bitübertragung", "Sicherung", "Vermittlung", "Transport", "Sitzung", "Darstellung", "Anwendung"];
+        zeilen.Add("OSI dieses Schritts: " + (schichten.Count == 0 ? "keine" : string.Join(", ", schichten.Select(n => n + " " + namen[n]))));
+        zeilen.Add("Nur Schichten, die dieses Paket wirklich nutzt. Darstellung und Sitzung bleiben leer. Keine Bit-Animation.");
         PaketText.Text = string.Join(Environment.NewLine, zeilen);
     }
 
@@ -1812,6 +2093,21 @@ public partial class MainWindow : Window
     }
 
     void Status(string text) => StatusText.Text = text;
+
+    int hinweisStufe;
+
+    void HinweisStufe_Click(object sender, RoutedEventArgs e)
+    {
+        var grund = letzterPing == null
+            ? "Es liegt noch kein Ping vor."
+            : letzterPing.Erfolgreich ? "Der letzte Ping war erfolgreich." : letzterPing.Detail;
+        var stufen = LokalHinweis.Stufen(grund);
+        hinweisStufe = hinweisStufe % stufen.Count;
+        var text = stufen[hinweisStufe];
+        hinweisStufe++;
+        Hinweis(text);
+        Status(text);
+    }
 
     void Hinweis(string text)
     {

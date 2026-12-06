@@ -15,28 +15,31 @@ public static class Terminal
             "hilfe" or "help" or "?" => new TerminalAntwort(Hilfe(), null, null),
             "ping" => Ping(projekt, zustand, geraet, teile),
             "tracert" or "traceroute" => Tracert(projekt, zustand, geraet, teile),
-            "ipconfig" => Ipconfig(geraet, teile),
+            "ipconfig" => Ipconfig(projekt, zustand, geraet, teile),
             "arp" => Arp(zustand, geraet, teile),
             "route" => Route(geraet, teile),
             "ip" => Ip(geraet, teile),
-            "netstat" => new TerminalAntwort("Keine Verbindungen.\nTCP-Sitzungen werden in Version 0.1.0 nicht simuliert. Die Ausgabe ist deshalb leer und nicht erfunden.", null, null),
-            "nslookup" => new TerminalAntwort("DNS wird in Version 0.1.0 nicht simuliert. Ein Hostname kann hier nicht aufgelöst werden.", null, null),
+            "netstat" => Netstat(zustand, geraet),
+            "nslookup" => Nslookup(projekt, zustand, geraet, teile),
+            "ping6" => Ping6(projekt, zustand, geraet, teile),
             _ => new TerminalAntwort("Unbekannter Befehl. „hilfe“ zeigt, was diese Version kann.", null, null)
         };
     }
 
     public static string Hilfe() =>
         """
-        Befehle in Version 0.1.0, alle nur in der Simulation:
-          ping <IPv4>
+        Befehle in Version 0.2.0, alle nur in der Simulation:
+          ping <IPv4>        ping6 <IPv6>
           tracert <IPv4>     traceroute <IPv4>
           ipconfig           ipconfig /all
           ipconfig /release  ipconfig /renew
           arp -a
           route print
           ip addr            ip route
-          netstat            nslookup
-        DHCP, DNS, TCP-Sitzungen, VLAN, NAT und Firewall sind in dieser Version nicht simuliert.
+          netstat
+          nslookup <name>
+        DHCP vergibt nur eine Adresse, wenn ein Server im selben VLAN antwortet.
+        DNS antwortet nur mit einem eingetragenen Namen. SLAAC, DHCPv6, TLS-Inhalt und FTP-Dateien werden nicht simuliert.
         """;
 
     static TerminalAntwort Ping(Projekt projekt, Laufzustand zustand, Geraet geraet, string[] teile)
@@ -59,7 +62,7 @@ public static class Terminal
         return new TerminalAntwort(text, null, ergebnis);
     }
 
-    static TerminalAntwort Ipconfig(Geraet geraet, string[] teile)
+    static TerminalAntwort Ipconfig(Projekt projekt, Laufzustand zustand, Geraet geraet, string[] teile)
     {
         var schalter = teile.Length > 1 ? teile[1].ToLowerInvariant() : "";
         if (schalter is "/release" or "/renew")
@@ -69,10 +72,16 @@ public static class Terminal
                 return new TerminalAntwort("Die Adressen sind statisch konfiguriert. /release und /renew ändern daran nichts.", null, null);
             if (schalter == "/release")
             {
-                foreach (var s in dhcpPorts) s.Ipv4 = "";
-                return new TerminalAntwort("DHCP-Lease freigegeben. Die IPv4-Adresse wurde entfernt. Ein DHCP-Server wird in Version 0.1.0 nicht simuliert, deshalb kommt keine neue Adresse.", null, null);
+                foreach (var s in dhcpPorts)
+                {
+                    s.Ipv4 = "";
+                    s.Gateway = "";
+                    s.Dns = "";
+                }
+                return new TerminalAntwort("DHCP-Lease freigegeben. Die IPv4-Adresse wurde entfernt.", null, null);
             }
-            return new TerminalAntwort("DHCP-Erneuerung nicht möglich. Ein DHCP-Server wird in Version 0.1.0 nicht simuliert. Die statische Adresse, falls noch vorhanden, bleibt unverändert.", null, null);
+            var antwort = Simulator.Dhcp(projekt, zustand, geraet.Id);
+            return new TerminalAntwort(antwort.Text, null, null);
         }
         var zeilen = new List<string> { "Windows-IP-Konfiguration (Simulation)", "", "Gerät: " + geraet.Name };
         foreach (var s in geraet.Schnittstellen)
@@ -85,6 +94,9 @@ public static class Terminal
             zeilen.Add("  IPv4-Adresse: " + (s.HatIpv4 ? s.Ipv4 : "keine"));
             if (s.HatIpv4) zeilen.Add("  Subnetzmaske: " + Ipv4.MaskenText(s.Praefix) + "  /" + s.Praefix);
             zeilen.Add("  Standardgateway: " + (string.IsNullOrWhiteSpace(s.Gateway) ? "keines" : s.Gateway));
+            zeilen.Add("  IPv6-Adresse: " + (s.HatIpv6 ? s.Ipv6 + "/" + s.Ipv6Praefix : "keine"));
+            zeilen.Add("  DNS-Server: " + (string.IsNullOrWhiteSpace(s.Dns) ? "keiner" : s.Dns));
+            if (s.Vlan > 0) zeilen.Add("  VLAN: " + s.Vlan + (s.VlanModus == PortModus.Trunk ? " Trunk" : " Access"));
         }
         return new TerminalAntwort(string.Join("\n", zeilen), null, null);
     }
@@ -114,7 +126,31 @@ public static class Terminal
                 s.Name + ": " + (s.HatIpv4 ? s.Ipv4 + "/" + s.Praefix : "keine Adresse") + "  " + s.Mac + (s.Aktiv ? "" : "  down"))), null, null);
         if (teile[1] == "route")
             return new TerminalAntwort(Routentext(geraet), null, null);
-        return new TerminalAntwort("Nur „ip addr“ und „ip route“ sind in dieser Version umgesetzt.", null, null);
+        return new TerminalAntwort("Nur „ip addr“ und „ip route“ sind umgesetzt.", null, null);
+    }
+
+    static TerminalAntwort Netstat(Laufzustand zustand, Geraet geraet)
+    {
+        var liste = zustand.Sitzungen.Where(s => s.GeraetId == geraet.Id).ToList();
+        if (liste.Count == 0)
+            return new TerminalAntwort("Keine TCP-Sitzungen. Ein Handshake entsteht nur, wenn der Zielport wirklich abgehört wird.", null, null);
+        var zeilen = liste.Select(s => s.Protokoll + "  " + s.LokalIp + ":" + s.LokalPort + "  " + s.FernIp + ":" + s.FernPort + "  " + s.Zustand);
+        return new TerminalAntwort(string.Join("\n", zeilen), null, null);
+    }
+
+    static TerminalAntwort Nslookup(Projekt projekt, Laufzustand zustand, Geraet geraet, string[] teile)
+    {
+        if (teile.Length < 2) return new TerminalAntwort("Verwendung: nslookup <name>", null, null);
+        var ergebnis = Simulator.Dns(projekt, zustand, geraet.Id, teile[1]);
+        return new TerminalAntwort(ergebnis.Text, null, null);
+    }
+
+    static TerminalAntwort Ping6(Projekt projekt, Laufzustand zustand, Geraet geraet, string[] teile)
+    {
+        if (teile.Length < 2) return new TerminalAntwort("Verwendung: ping6 <IPv6>", null, null);
+        var ergebnis = Simulator.Ping6(projekt, zustand, geraet.Id, teile[1]);
+        var text = "Ping6 wird ausgeführt für " + teile[1] + ":\n" + string.Join("\n", ergebnis.Antworten);
+        return new TerminalAntwort(text, ergebnis, null);
     }
 
     static string Routentext(Geraet geraet)

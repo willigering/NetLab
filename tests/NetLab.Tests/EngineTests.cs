@@ -281,7 +281,9 @@ public class SimulationsTests
         var nach = Terminal.Ausfuehren(p, zustand, pc.Id, "arp -a");
         Assert.Contains("192.168.10.11", nach.Text);
         var dns = Terminal.Ausfuehren(p, zustand, pc.Id, "nslookup srv.lokal");
-        Assert.Contains("nicht simuliert", dns.Text);
+        Assert.Contains("Kein DNS-Server", dns.Text);
+        Assert.Contains("erfunden", dns.Text);
+        Assert.DoesNotContain("192.168", dns.Text);
         pc.Schnittstellen[0].Modus = AdressModus.Dhcp;
         Terminal.Ausfuehren(p, zustand, pc.Id, "ipconfig /release");
         Assert.Equal("", pc.Schnittstellen[0].Ipv4);
@@ -300,7 +302,7 @@ public class SimulationsTests
     [Fact]
     public void LektionenHabenEineGueltigeLoesung()
     {
-        Assert.Equal(8, Lernen.Lektionen.Count);
+        Assert.Equal(12, Lernen.Lektionen.Count);
         foreach (var lektion in Lernen.Lektionen)
         {
             Assert.False(string.IsNullOrWhiteSpace(lektion.Theorie));
@@ -312,5 +314,216 @@ public class SimulationsTests
                 Assert.False(Lernen.AntwortRichtig(frage, (frage.Richtig + 1) % frage.Optionen.Count));
             }
         }
+        Assert.Equal(10, Lernen.Pruefung(7).Count);
+        Assert.Contains("keine amtliche", Lernen.Note(100, 100));
+        Assert.Equal(5, LokalHinweis.Stufen("Gateway fehlt").Count);
+        Assert.Contains("nichts aus dem Projekt", LokalHinweis.Stufen("Gateway fehlt")[4]);
+    }
+
+    [Fact]
+    public void VlanTrenntUndVerbindet()
+    {
+        var p = Netz();
+        var sw = p.Geraete.Single(g => g.Art == GeraeteArt.Switch);
+        sw.Port("Fa0/1")!.Vlan = 10;
+        sw.Port("Fa0/2")!.Vlan = 20;
+        var a = p.Geraete.Single(g => g.Name == "PC-01");
+        var getrennt = Simulator.Ping(p, new Laufzustand(), a.Id, "192.168.1.20", 1);
+        Assert.False(getrennt.Erfolgreich);
+        sw.Port("Fa0/2")!.Vlan = 10;
+        var zusammen = Simulator.Ping(p, new Laufzustand(), a.Id, "192.168.1.20", 1);
+        Assert.True(zusammen.Erfolgreich, zusammen.Detail);
+        Assert.Contains(zusammen.Schritte, s => s.Paket?.Vlan == 10);
+    }
+
+    [Fact]
+    public void DhcpVergibtNurMitServer()
+    {
+        var leer = new Projekt();
+        var allein = leer.Hinzufuegen(GeraeteArt.Pc, 0, 0);
+        allein.Schnittstellen[0].Modus = AdressModus.Dhcp;
+        allein.Schnittstellen[0].Ipv4 = "";
+        var ohne = Terminal.Ausfuehren(leer, new Laufzustand(), allein.Id, "ipconfig /renew");
+        Assert.Equal("", allein.Schnittstellen[0].Ipv4);
+        Assert.Contains("keine Adresse", ohne.Text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("192.168", ohne.Text);
+
+        var p = new Projekt();
+        var pc = p.Hinzufuegen(GeraeteArt.Pc, 0, 0);
+        var srv = p.Hinzufuegen(GeraeteArt.Server, 200, 0);
+        var sw = p.Hinzufuegen(GeraeteArt.Switch, 100, 0);
+        pc.Schnittstellen[0].Modus = AdressModus.Dhcp;
+        pc.Schnittstellen[0].Ipv4 = "";
+        srv.Schnittstellen[0].Ipv4 = "192.168.50.1";
+        srv.Dhcp = new DhcpPool { Netz = "192.168.50.0", Praefix = 24, Start = "192.168.50.10", Ende = "192.168.50.20", Gateway = "192.168.50.1", Dns = "192.168.50.1", Vlan = 1 };
+        Assert.Null(p.Verbinden(pc.Id, "Ethernet0", sw.Id, "Fa0/1"));
+        Assert.Null(p.Verbinden(srv.Id, "Ethernet0", sw.Id, "Fa0/2"));
+        var mit = Terminal.Ausfuehren(p, new Laufzustand(), pc.Id, "ipconfig /renew");
+        Assert.Equal("192.168.50.10", pc.Schnittstellen[0].Ipv4);
+        Assert.Equal("192.168.50.1", pc.Schnittstellen[0].Gateway);
+        Assert.Contains("192.168.50.10", mit.Text);
+        var ping = Simulator.Ping(p, new Laufzustand(), pc.Id, "192.168.50.1", 1);
+        Assert.True(ping.Erfolgreich, ping.Detail);
+    }
+
+    [Fact]
+    public void DnsErfindetKeinenNamen()
+    {
+        var p = Netz();
+        var pc = p.Geraete.Single(g => g.Name == "PC-01");
+        var srv = p.Geraete.Single(g => g.Name == "PC-02");
+        srv.DnsEintraege.Add(new DnsEintrag { Name = "www.labor", Adresse = "192.168.1.20" });
+        pc.Schnittstellen[0].Dns = "192.168.1.20";
+        var treffer = Terminal.Ausfuehren(p, new Laufzustand(), pc.Id, "nslookup www.labor");
+        Assert.Contains("192.168.1.20", treffer.Text);
+        var fehl = Terminal.Ausfuehren(p, new Laufzustand(), pc.Id, "nslookup fehlt.labor");
+        Assert.DoesNotContain("192.168.1.20", fehl.Text);
+        Assert.Contains("erfunden", fehl.Text);
+    }
+
+    [Fact]
+    public void TcpHandshakeNurBeiOffenemPort()
+    {
+        var p = Netz();
+        var pc = p.Geraete.Single(g => g.Name == "PC-01");
+        var srv = p.Geraete.Single(g => g.Name == "PC-02");
+        var zu = Simulator.Tcp(p, new Laufzustand(), pc.Id, "192.168.1.20", 80);
+        Assert.False(zu.Erfolgreich);
+        Assert.Contains("nicht erfunden", zu.Text);
+        srv.Http = true;
+        var zustand = new Laufzustand();
+        var auf = Simulator.Tcp(p, zustand, pc.Id, "192.168.1.20", 80);
+        Assert.True(auf.Erfolgreich, auf.Text);
+        var liste = Terminal.Ausfuehren(p, zustand, pc.Id, "netstat");
+        Assert.Contains("ESTABLISHED", liste.Text);
+        Assert.Contains("80", liste.Text);
+        var udp = Simulator.Udp(p, new Laufzustand(), pc.Id, "192.168.1.20", 9);
+        Assert.True(udp.Erfolgreich, udp.Text);
+    }
+
+    [Fact]
+    public void FirewallLaesstIcmpUndSperrtTcp()
+    {
+        var p = new Projekt();
+        var pc = p.Hinzufuegen(GeraeteArt.Pc, 0, 0);
+        var fw = p.Hinzufuegen(GeraeteArt.Firewall, 120, 0);
+        var srv = p.Hinzufuegen(GeraeteArt.Server, 240, 0);
+        pc.Name = "PC-01";
+        srv.Name = "SRV-01";
+        pc.Schnittstellen[0].Ipv4 = "10.0.0.10";
+        pc.Schnittstellen[0].Gateway = "10.0.0.1";
+        srv.Schnittstellen[0].Ipv4 = "10.0.1.10";
+        srv.Schnittstellen[0].Gateway = "10.0.1.1";
+        srv.Http = true;
+        fw.Schnittstellen[0].Ipv4 = "10.0.0.1";
+        fw.Schnittstellen[1].Ipv4 = "10.0.1.1";
+        fw.Filter.Add(new FilterRegel { Aktion = FilterAktion.Erlauben, Transport = TransportArt.Icmp });
+        Assert.Null(p.Verbinden(pc.Id, "Ethernet0", fw.Id, "Gi0/0"));
+        Assert.Null(p.Verbinden(fw.Id, "Gi0/1", srv.Id, "Ethernet0"));
+        var ping = Simulator.Ping(p, new Laufzustand(), pc.Id, "10.0.1.10", 1);
+        Assert.True(ping.Erfolgreich, ping.Detail);
+        var tcp = Simulator.Tcp(p, new Laufzustand(), pc.Id, "10.0.1.10", 80);
+        Assert.False(tcp.Erfolgreich);
+        fw.Filter.Add(new FilterRegel { Aktion = FilterAktion.Erlauben, Transport = TransportArt.Tcp, ZielPort = 80 });
+        var offen = Simulator.Tcp(p, new Laufzustand(), pc.Id, "10.0.1.10", 80);
+        Assert.True(offen.Erfolgreich, offen.Text);
+    }
+
+    [Fact]
+    public void NatIstNoetigWennDerRueckwegFehlt()
+    {
+        var p = new Projekt();
+        var innen = p.Hinzufuegen(GeraeteArt.Pc, 0, 0);
+        var router = p.Hinzufuegen(GeraeteArt.Router, 120, 0);
+        var aussen = p.Hinzufuegen(GeraeteArt.Pc, 240, 0);
+        innen.Schnittstellen[0].Ipv4 = "192.168.1.10";
+        innen.Schnittstellen[0].Gateway = "192.168.1.1";
+        router.Schnittstellen[0].Ipv4 = "192.168.1.1";
+        router.Schnittstellen[1].Ipv4 = "203.0.113.1";
+        router.NatAussen = "Gi0/1";
+        aussen.Schnittstellen[0].Ipv4 = "203.0.113.10";
+        Assert.Null(p.Verbinden(innen.Id, "Ethernet0", router.Id, "Gi0/0"));
+        Assert.Null(p.Verbinden(router.Id, "Gi0/1", aussen.Id, "Ethernet0"));
+        var ohne = Simulator.Ping(p, new Laufzustand(), innen.Id, "203.0.113.10", 1);
+        Assert.False(ohne.Erfolgreich);
+        router.NatAktiv = true;
+        var mit = Simulator.Ping(p, new Laufzustand(), innen.Id, "203.0.113.10", 1);
+        Assert.True(mit.Erfolgreich, mit.Detail);
+        Assert.Contains(mit.Schritte, s => s.Text.Contains("NAT:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Ipv6AufDemLinkUndUeberDenRouter()
+    {
+        var lokal = Netz();
+        lokal.Geraete.Single(g => g.Name == "PC-01").Schnittstellen[0].Ipv6 = "fd00::1";
+        lokal.Geraete.Single(g => g.Name == "PC-02").Schnittstellen[0].Ipv6 = "fd00::2";
+        var nah = Simulator.Ping6(lokal, new Laufzustand(), lokal.Geraete.Single(g => g.Name == "PC-01").Id, "fd00::2");
+        Assert.True(nah.Erfolgreich, nah.Detail);
+        lokal.Geraete.Single(g => g.Name == "PC-02").Schnittstellen[0].Ipv6 = "fd00:1::2";
+        var fern = Simulator.Ping6(lokal, new Laufzustand(), lokal.Geraete.Single(g => g.Name == "PC-01").Id, "fd00:1::2");
+        Assert.False(fern.Erfolgreich);
+
+        var p = new Projekt();
+        var a = p.Hinzufuegen(GeraeteArt.Pc, 0, 0);
+        var r = p.Hinzufuegen(GeraeteArt.Router, 120, 0);
+        var b = p.Hinzufuegen(GeraeteArt.Pc, 240, 0);
+        a.Schnittstellen[0].Ipv6 = "fd00::10";
+        a.Schnittstellen[0].Gateway6 = "fd00::1";
+        b.Schnittstellen[0].Ipv6 = "fd00:1::10";
+        b.Schnittstellen[0].Gateway6 = "fd00:1::1";
+        r.Schnittstellen[0].Ipv6 = "fd00::1";
+        r.Schnittstellen[1].Ipv6 = "fd00:1::1";
+        Assert.Null(p.Verbinden(a.Id, "Ethernet0", r.Id, "Gi0/0"));
+        Assert.Null(p.Verbinden(r.Id, "Gi0/1", b.Id, "Ethernet0"));
+        var weg = Simulator.Ping6(p, new Laufzustand(), a.Id, "fd00:1::10");
+        Assert.True(weg.Erfolgreich, weg.Detail);
+    }
+
+    [Fact]
+    public void WlanGehtUeberDenAccessPoint()
+    {
+        var p = new Projekt();
+        var a = p.Hinzufuegen(GeraeteArt.Pc, 0, 0);
+        var b = p.Hinzufuegen(GeraeteArt.Pc, 200, 0);
+        var ap = p.Hinzufuegen(GeraeteArt.AccessPoint, 100, 0);
+        a.Schnittstellen[0].Ipv4 = "10.8.0.1";
+        b.Schnittstellen[0].Ipv4 = "10.8.0.2";
+        Assert.Contains("WLAN", p.Verbinden(a.Id, "Ethernet0", b.Id, "Ethernet0", KabelArt.Wlan));
+        Assert.Null(p.Verbinden(a.Id, "Ethernet0", ap.Id, "Wlan1"));
+        Assert.Null(p.Verbinden(b.Id, "Ethernet0", ap.Id, "Wlan2"));
+        Assert.Equal(KabelArt.Wlan, p.Kabel[0].Art);
+        var ping = Simulator.Ping(p, new Laufzustand(), a.Id, "10.8.0.2", 1);
+        Assert.True(ping.Erfolgreich, ping.Detail);
+    }
+
+    [Fact]
+    public void VlanBleibtBeimSpeichernEins()
+    {
+        var p = Beispiel.Firmennetz();
+        p.Geraete.Single(g => g.Name == "Switch-01").Port("Fa0/1")!.Vlan = 30;
+        var geladen = ProjektDatei.Laden(ProjektDatei.Speichern(p));
+        Assert.Equal(30, geladen.Geraete.Single(g => g.Name == "Switch-01").Port("Fa0/1")!.Vlan);
+        Assert.Equal(1, geladen.Geraete.Single(g => g.Name == "Switch-01").Port("Fa0/2")!.Vlan);
+        var alt = """{"format":1,"name":"Alt","geraete":[{"id":"pc1","art":"pc","name":"PC-01","schnittstellen":[{"name":"Ethernet0","mac":"02-00-00-00-00-01","aktiv":true,"modus":"statisch","ipv4":"10.0.0.1","praefix":24}],"routen":[]},{"id":"pc2","art":"pc","name":"PC-02","schnittstellen":[{"name":"Ethernet0","mac":"02-00-00-00-00-02","aktiv":true,"modus":"statisch","ipv4":"10.0.0.2","praefix":24}],"routen":[]},{"id":"sw1","art":"switch","name":"SW","schnittstellen":[{"name":"Fa0/1","mac":"02-00-00-00-00-11","aktiv":true},{"name":"Fa0/2","mac":"02-00-00-00-00-12","aktiv":true}],"routen":[]}],"kabel":[{"id":"k1","geraetA":"pc1","portA":"Ethernet0","geraetB":"sw1","portB":"Fa0/1","zustand":"aktiv"},{"id":"k2","geraetA":"pc2","portA":"Ethernet0","geraetB":"sw1","portB":"Fa0/2","zustand":"aktiv"}]}""";
+        var projekt = ProjektDatei.Laden(alt);
+        Assert.Equal(1, projekt.Geraete.Single(g => g.Name == "SW").Port("Fa0/1")!.Vlan);
+        var erg = Simulator.Ping(projekt, new Laufzustand(), projekt.Geraete.Single(g => g.Name == "PC-01").Id, "10.0.0.2", 1);
+        Assert.True(erg.Erfolgreich, erg.Detail);
+    }
+
+    static Projekt Netz()
+    {
+        var p = new Projekt();
+        var a = p.Hinzufuegen(GeraeteArt.Pc, 0, 0);
+        var b = p.Hinzufuegen(GeraeteArt.Pc, 200, 0);
+        var sw = p.Hinzufuegen(GeraeteArt.Switch, 100, 0);
+        a.Name = "PC-01";
+        b.Name = "PC-02";
+        a.Schnittstellen[0].Ipv4 = "192.168.1.10";
+        b.Schnittstellen[0].Ipv4 = "192.168.1.20";
+        p.Verbinden(a.Id, "Ethernet0", sw.Id, "Fa0/1");
+        p.Verbinden(b.Id, "Ethernet0", sw.Id, "Fa0/2");
+        return p;
     }
 }

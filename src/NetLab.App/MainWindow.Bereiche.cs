@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 using NetLab.Engine;
 
 namespace NetLab;
@@ -144,7 +145,7 @@ public partial class MainWindow
                     {
                         aufgabenErfolge++;
                         SchalteErfolg("erste-aufgabe", "Erste behobene Aufgabe");
-                        if (Szenarien.Alle.All(s => freigeschalteteErfolge.Contains("aufgabe-" + s.Id)))
+                        if (new[] { "s1", "s2", "s3" }.All(id => freigeschalteteErfolge.Contains("aufgabe-" + id)))
                             SchalteErfolg("drei-aufgaben", "Drei Aufgaben gelöst");
                         SpeichereFortschritt();
                     }
@@ -160,9 +161,82 @@ public partial class MainWindow
             zeile.Children.Add(tipp);
             karte.Children.Add(zeile);
             karte.Children.Add(hinweis);
+            if (dieses.Id == "s4")
+            {
+                var prioritaet = new ComboBox { Margin = new Thickness(0, 8, 0, 0) };
+                foreach (var stufe in new[] { "niedrig", "mittel", "hoch", "kritisch" }) prioritaet.Items.Add(stufe);
+                prioritaet.SelectedIndex = 1;
+                karte.Children.Add(Beschriftung("Deine Priorität"));
+                karte.Children.Add(prioritaet);
+                pruefen.Click += (_, _) =>
+                {
+                    var gewaehlt = prioritaet.SelectedItem as string ?? "";
+                    ergebnis.Text += Environment.NewLine + (gewaehlt == "hoch"
+                        ? "Die Beispielpriorität ist ebenfalls hoch. Sie ist nicht die Note."
+                        : "Die Beispielpriorität für einen stehenden Arbeitsplatz ist hoch. Deine Wahl „" + gewaehlt + "“ ändert die technische Bewertung nicht.");
+                };
+            }
             karte.Children.Add(ergebnis);
         }
+        BauePruefung(AufgabenHost);
         BaueSubnetting(AufgabenHost);
+    }
+
+    void BauePruefung(StackPanel ziel)
+    {
+        var karte = Karte(ziel);
+        karte.Children.Add(new TextBlock { Text = "Übungsprüfung", FontWeight = FontWeights.SemiBold });
+        karte.Children.Add(Fliesstext("Zehn Fragen aus dem Lernpfad, 90 Minuten, ohne Hinweis. Die Note folgt einem IHK-ähnlichen Schlüssel und ist keine amtliche Prüfung."));
+        var start = new Button { Content = "Prüfung beginnen", Style = (Style)FindResource("AktionsKnopf"), HorizontalAlignment = HorizontalAlignment.Left };
+        var inhalt = new StackPanel();
+        start.Click += (_, _) =>
+        {
+            start.IsEnabled = false;
+            inhalt.Children.Clear();
+            var fragen = Lernen.Pruefung(Environment.TickCount);
+            var wahl = new int[fragen.Count];
+            Array.Fill(wahl, -1);
+            var ende = DateTime.Now.AddMinutes(90);
+            var uhr = new TextBlock { Margin = new Thickness(0, 8, 0, 0) };
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            var bewertet = false;
+            void Werte()
+            {
+                if (bewertet) return;
+                bewertet = true;
+                timer.Stop();
+                var punkte = 0;
+                for (var i = 0; i < fragen.Count; i++)
+                    if (Lernen.AntwortRichtig(fragen[i], wahl[i])) punkte += 10;
+                inhalt.Children.Add(Fliesstext(Lernen.Note(punkte, fragen.Count * 10)));
+            }
+            timer.Tick += (_, _) =>
+            {
+                var rest = ende - DateTime.Now;
+                if (rest <= TimeSpan.Zero) { uhr.Text = "Zeit abgelaufen."; Werte(); return; }
+                uhr.Text = "Restzeit " + (int)rest.TotalMinutes + ":" + rest.Seconds.ToString("00");
+            };
+            timer.Start();
+            inhalt.Children.Add(uhr);
+            for (var i = 0; i < fragen.Count; i++)
+            {
+                var frage = fragen[i];
+                var index = i;
+                inhalt.Children.Add(new TextBlock { Text = (i + 1) + ". " + frage.Frage, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 2) });
+                for (var option = 0; option < frage.Optionen.Count; option++)
+                {
+                    var nummer = option;
+                    var radio = new RadioButton { Content = frage.Optionen[option], GroupName = "pruefung" + index };
+                    radio.Checked += (_, _) => wahl[index] = nummer;
+                    inhalt.Children.Add(radio);
+                }
+            }
+            var abgeben = new Button { Content = "Abgeben", Style = (Style)FindResource("AktionsKnopf"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
+            abgeben.Click += (_, _) => { abgeben.IsEnabled = false; Werte(); };
+            inhalt.Children.Add(abgeben);
+        };
+        karte.Children.Add(start);
+        karte.Children.Add(inhalt);
     }
 
     void BaueSubnetting(StackPanel ziel)
@@ -538,7 +612,7 @@ public partial class MainWindow
         }
         stapel.Children.Add(new TextBlock
         {
-            Text = "Statische Übersicht. Eine animierte Kapselung ist in Version 0.1.0 nicht enthalten.",
+            Text = "Nachschlagegrafik. In der Paketverfolgung markiert der gewählte Schritt die Schichten, die dieses Paket wirklich nutzt.",
             Foreground = (Brush)Application.Current.FindResource("Gedimmt"),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 4, 0, 0)
@@ -612,7 +686,7 @@ public partial class MainWindow
         stapel.Children.Add(animation);
         stapel.Children.Add(Aktion("Nach Updates suchen", (_, _) => _ = PruefeUpdate()));
         stapel.Children.Add(Fliesstext(Produkt.Name + " " + Produkt.Version + "\nEntwickler: " + Produkt.Entwickler + "\n" + Produkt.Hersteller
-            + "\n\nDie Simulation öffnet keine Sockets und verändert kein physisches Netz. Ein Installer und eine Produktseite sind in dieser Version noch nicht veröffentlicht. VLAN, DHCP, DNS, TCP, UDP, NAT, Firewall, IPv6 und eine KI-Hilfe sind nicht enthalten."));
+            + "\n\nDie Simulation öffnet keine Sockets und verändert kein physisches Netz. Eine Produktseite ist noch nicht veröffentlicht. Der lokale Hinweis sendet nichts. SLAAC, DHCPv6, TLS-Inhalt, FTP-Dateien und Spanning Tree sind nicht simuliert."));
         OeffneDialog("Einstellungen", stapel);
     }
 
@@ -660,7 +734,7 @@ public partial class MainWindow
 
             Strg+S speichert, Strg+O öffnet, Strg+Z und Strg+Y gehen durch die Stände, Entf löscht, Strg+C kopiert Geräte ohne ihre Kabel, Strg+Mausrad zoomt.
 
-            Version 0.1.0 simuliert Ethernet, IPv4, ARP, ICMP und statische Routen. Nicht simuliert und deshalb nicht als Funktion angeboten: VLAN, DHCP-Server, DNS, TCP, UDP, NAT, Firewall, IPv6, WLAN, Spanning Tree.
+            Version 0.2.0 simuliert Ethernet, VLAN, WLAN über einen Access Point, IPv4, IPv6, ARP, ND, ICMP, DHCP, DNS, TCP-Handshake, UDP, NAT und Firewall-Regeln. Nicht simuliert: Spanning Tree, SLAAC, DHCPv6, TLS-Inhalt, FTP-Dateien, Funkverschlüsselung. Glasfaser und WAN leiten wie Ethernet.
             """));
     }
 

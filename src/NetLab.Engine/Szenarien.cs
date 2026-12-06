@@ -44,6 +44,20 @@ public static class Szenarien
                 if (a == null || b == null) return "PC-01 und PC-02 müssen vorhanden sein.";
                 if (Simulator.Konflikte(p).Count > 0) return Simulator.Konflikte(p)[0];
                 return Ping(p, a, b);
+            }),
+        new("s4", "Support-Ticket",
+            "Ticket: PC-01 erreicht SRV-01 nicht. Die Netze 192.168.10.0/24 und 192.168.20.0/24 bleiben getrennt. Die Ursache steht absichtlich nicht im Auftrag. Die Priorität ist eine eigene Einschätzung und nicht die Note.",
+            "Lies das Ticket. Die technische Bewertung ist die Erreichbarkeit. Eine Beispielpriorität für einen stehenden Arbeitsplatz ist hoch.",
+            GatewayFehlt,
+            p =>
+            {
+                var pc = Benannt(p, "PC-01");
+                var srv = Benannt(p, "SRV-01");
+                if (pc == null || srv == null) return "PC-01 und SRV-01 müssen vorhanden sein.";
+                if (!ImNetz(pc, "192.168.10.1", 24)) return "PC-01 muss in 192.168.10.0/24 bleiben.";
+                if (!ImNetz(srv, "192.168.20.1", 24)) return "SRV-01 muss in 192.168.20.0/24 bleiben.";
+                if (GleicherNetz(pc, srv)) return "Die beiden Geräte liegen im selben Netz. Die Aufgabe verlangt zwei Netze.";
+                return Ping(p, pc, srv);
             })
     };
 

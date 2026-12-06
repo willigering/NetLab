@@ -8,12 +8,12 @@ public static class WissenDaten
     [
         new("LAN", "Local Area Network: das Netz an einem Standort. Kabel und WLAN gehören dazu, solange sie denselben Standort verbinden.", "l1"),
         new("WAN", "Wide Area Network: eine Verbindung über den Standort hinaus, zum Beispiel zwischen zwei Firmenstandorten.", "l1"),
-        new("WLAN", "Ein lokales Netz ohne Kabel bis zum Access Point. Access Points und Funk werden in NetLab 0.1.0 nicht simuliert.", "l1"),
+        new("WLAN", "Ein lokales Netz ohne Kabel bis zum Access Point. In NetLab verbindet jeder WLAN-Port genau ein Gerät. Verschlüsselung und das Funkfeld werden nicht simuliert.", "l1"),
         new("Client", "Ein Gerät, das eine Leistung anfordert. Im Ping ist der startende Rechner der Client dieser Anfrage.", "l1"),
-        new("Server", "Ein Gerät, das eine Leistung erbringt. In Version 0.1.0 ist ein Server ein Endgerät mit eigener IPv4-Adresse, ohne DHCP-, DNS- oder Webdienst.", "l2"),
+        new("Server", "Ein Gerät, das eine Leistung erbringt. HTTP, HTTPS und FTP hören nur den Handshake ab, wenn der Schalter an ist. DNS und DHCP nutzen die eingetragenen Tabellen.", "l2"),
         new("Switch", "Leitet Ethernet-Rahmen anhand der MAC-Adresse weiter. Unbekannte Ziele und Broadcasts flutet er an die anderen aktiven Ports. Spanning Tree ist nicht simuliert.", "l2"),
         new("Router", "Verbindet IP-Netze. Er entfernt den eingehenden Ethernet-Rahmen, wählt eine Route und kapselt das Paket für die ausgehende Schnittstelle neu.", "l2"),
-        new("OSI-Modell", "Sieben Schichten: Anwendung, Darstellung, Sitzung, Transport, Vermittlung, Sicherung, Bitübertragung. In Version 0.1.0 ist das ein Nachschlageeintrag, keine Animation.", "l3"),
+        new("OSI-Modell", "Sieben Schichten: Anwendung, Darstellung, Sitzung, Transport, Vermittlung, Sicherung, Bitübertragung. Die Paketverfolgung markiert die Schichten des gewählten Schritts. Eine Bit-Animation gibt es nicht.", "l3"),
         new("TCP/IP-Modell", "Vier Schichten in der Praxis: Netzzugang, Internet, Transport, Anwendung. ICMP und IP liegen in der Internetschicht.", "l3"),
         new("IPv4", "Adresse aus 32 Bits, geschrieben als vier Zahlen von 0 bis 255. NetLab akzeptiert keine führenden Nullen.", "l4"),
         new("Subnetzmaske", "Markiert den Netzanteil. /24 entspricht 255.255.255.0. Die Maske muss aus geschlossenen Eins-Bits bestehen.", "l4"),
@@ -32,13 +32,13 @@ public static class WissenDaten
         new("TTL", "Time to live. Beginnt in NetLab bei 64 und sinkt an jedem Router um 1. Bei Ablauf entsteht ICMP Time Exceeded.", "l7"),
         new("ICMP", "Internet Control Message Protocol. Ping nutzt Echo Request und Echo Reply. tracert nutzt Time Exceeded. Das ist kein TCP.", "l7"),
         new("Ethernet-Rahmen", "Hülle auf der Leitung: Quell-MAC, Ziel-MAC und das darin liegende Paket. Ein Switch bewertet diese Hülle.", "l2"),
-        new("DHCP", "Vergibt IPv4-Adressen. In Version 0.1.0 nicht simuliert. Eine Schnittstelle im Modus DHCP ohne Adresse bleibt ohne Adresse.", null),
-        new("DNS", "Löst Namen in Adressen auf. In Version 0.1.0 nicht simuliert. nslookup sagt das ausdrücklich.", null),
-        new("TCP", "Verbindungsorientierter Transport. In Version 0.1.0 nicht simuliert. netstat zeigt deshalb keine Sitzungen.", null),
-        new("UDP", "Verbindungsloser Transport. In Version 0.1.0 nicht simuliert.", null),
-        new("VLAN", "Logische Trennung auf einem Switch. In Version 0.1.0 nicht simuliert.", null),
-        new("NAT", "Übersetzung privater Adressen. In Version 0.1.0 nicht simuliert.", null),
-        new("Firewall", "Filtert Verkehr nach Regeln. In Version 0.1.0 nicht simuliert.", null),
-        new("IPv6", "Nachfolger von IPv4 mit 128-Bit-Adressen. In Version 0.1.0 nicht simuliert.", null)
+        new("DHCP", "Vergibt IPv4-Adressen per Discover, Offer, Request und Ack. Ohne Server im passenden VLAN bleibt die Schnittstelle leer. APIPA und Relay sind nicht simuliert.", "l10"),
+        new("DNS", "Löst Namen über UDP-Port 53 auf. nslookup liefert nur eine Adresse, die der Server eingetragen hat.", "l11"),
+        new("TCP", "Der Drei-Wege-Handshake läuft auf Ports, die das Ziel abhört. netstat zeigt diese Sitzungen. Nutzdaten, TLS und FTP-Dateien fehlen.", "l11"),
+        new("UDP", "Ein einzelnes Datagramm. Eine Antwort entsteht nur, wenn an diesem Port ein Dienst konfiguriert ist.", "l11"),
+        new("VLAN", "Access-Ports tragen ein VLAN, Trunks mehrere. Die Voreinstellung ist VLAN 1, damit ältere Projekte verbunden bleiben.", "l9"),
+        new("NAT", "Schreibt die private Quelladresse auf die äußere Schnittstelle um und übersetzt die Antwort zurück, bevor der Router sie als eigenes Paket ansieht.", "l12"),
+        new("Firewall", "Die erste passende Regel gewinnt. Ohne Erlauben-Regel wird verworfen. Eine erlaubte Anfrage darf die Antwort zurück.", "l12"),
+        new("IPv6", "128-Bit-Adressen, statisch. Nachbarermittlung ist als Link-Broadcast vereinfacht. SLAAC und DHCPv6 sind nicht simuliert.", null)
     ];
 }

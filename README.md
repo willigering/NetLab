@@ -3,28 +3,31 @@
 Interaktive Netzwerkwerkstatt von Gering Digital.
 
 **Entwickler:** Willi Gering  
-**Version:** 0.1.0  
+**Version:** 0.2.0  
 **Plattform:** Windows 11, .NET 10, WPF
 
 NetLab simuliert Netzwerke nur im Programm. Es öffnet keine Sockets und verändert kein physisches Netz.
 
 ## Diese Version
 
-0.1.0 ist die erste lauffähige Fassung, keine vollständige Lernplattform.
+Enthalten und in der Engine geprüft:
 
-Enthalten:
-
-- Arbeitsfläche mit PC, Server, Switch und Router
-- Ethernet von Anschluss zu Anschluss
-- IPv4 inklusive /31 und /32
+- Arbeitsfläche mit PC, Server, Switch, Router, Firewall und Access Point
+- Ethernet, Glasfaser und WAN (letztere leiten wie Ethernet), WLAN als Leitung zu einem Access-Point-Port
+- VLAN: Access und Trunk, Voreinstellung VLAN 1
+- IPv4 inklusive /31 und /32, IPv6 statisch mit Nachbarermittlung
 - ARP, ICMP-Ping, tracert über TTL
-- Statische Routen, längstes Präfix, Rückweg
+- DHCP (Discover, Offer, Request, Ack) nur bei einem Server im selben VLAN
+- DNS nur mit einem eingetragenen Namen
+- TCP-Handshake auf HTTP 80, HTTPS 443, FTP 21 und DNS 53, UDP als einzelnes Datagramm
+- NAT auf der markierten äußeren Schnittstelle, Firewall mit erster passender Regel
 - Terminal gegen den simulierten Zustand
-- Speichern und Öffnen als `.netlab`
-- Acht Lektionen mit Quiz, drei Fehlersuchen, Subnetting und VLSM
-- Nachschlagewerk und Erfolge aus echten Ereignissen
+- Speichern und Öffnen als `.netlab`, Format 1
+- Zwölf Lektionen, vier Fehlersuchen, Übungsprüfung, Subnetting und VLSM
+- OSI-Markierung am gewählten Paketschritt, lokaler Hinweis in fünf Stufen
+- Installer pro Benutzer unter `installer\NetLab.nsi`
 
-Nicht enthalten und deshalb nicht als Funktion angeboten: VLAN, DHCP-Server, DNS, TCP, UDP, NAT, Firewall, IPv6, WLAN, Spanning Tree, OSI-Animation, Prüfungssimulation, KI-Hilfe, Installer und Produktseite.
+Nicht simuliert und deshalb nicht als Funktion behauptet: Spanning Tree, SLAAC, DHCPv6, DHCP-Relay, TLS-Inhalt, FTP-Dateien, Funkverschlüsselung, rekursives Routing. Eine Produktseite und ein öffentlicher Download sind nicht veröffentlicht.
 
 ## Bauen
 
@@ -35,8 +38,6 @@ dotnet build src\NetLab.App\NetLab.App.csproj -c Release
 
 Lernstand und automatische Sicherung liegen unter `%AppData%\NetLab`. Eine Deinstallation darf diesen Ordner nicht löschen.
 
-## Protokolle in 0.1.0
+## Vereinfachungen
 
-Ethernet-Rahmen, MAC-Adressen, ARP, IPv4, ICMP Echo und ICMP Time Exceeded, verbundene und statische Routen.
-
-Didaktische Vereinfachungen: eine Simulationsmillisekunde je Kabel, kein rekursives Routing, keine echte Zeit, Schleifen werden an der Rahmenkennung gestoppt statt mit Spanning Tree. Ein leerer Switch-Port beim Fluten ist kein Paketverlust.
+Eine Simulationsmillisekunde je Kabel. Der nächste Hop muss direkt erreichbar sein. Schleifen stoppt die Rahmenkennung, nicht Spanning Tree. Ein leerer Switch-Port beim Fluten ist kein Paketverlust. ND ist ein Broadcast auf dem Link, kein Solicited-Node-Multicast. Die Firewall merkt sich eine erlaubte Anfrage für die Antwort. Glasfaser und WAN haben keine eigene Dämpfung.

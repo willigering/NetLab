@@ -1,11 +1,11 @@
-NetLab 0.1.0
+NetLab 0.2.0
 Entwickler: Willi Gering
 Gering Digital
 
-Erste lauffähige Fassung der Netzwerkwerkstatt.
+Netzwerkwerkstatt mit VLAN, DHCP, DNS, TCP-Handshake, UDP, NAT, Firewall, IPv6 und WLAN über einen Access Point.
 
-Enthalten sind Arbeitsfläche, PC, Server, Switch, Router, Ethernet, IPv4, ARP, ICMP-Ping, tracert, statische Routen, Terminal, Projekte im Format .netlab, acht Lektionen, drei Aufgaben, Subnetting und VLSM.
-
-Nicht enthalten: VLAN, DHCP, DNS, TCP, UDP, NAT, Firewall, IPv6, WLAN, Installer, Produktseite.
 Die Simulation sendet nichts ins physische Netz.
-Lernstand und Projekte unter %AppData%\NetLab bleiben beim Schließen erhalten.
+Ohne DHCP-Angebot oder DNS-Eintrag wird keine Adresse erfunden.
+SLAAC, DHCPv6, TLS-Inhalt, FTP-Dateien, Funkverschlüsselung und Spanning Tree sind nicht simuliert.
+Lernstand und Projekte unter %AppData%\NetLab bleiben beim Schließen und bei der Deinstallation erhalten.
+Eine Produktseite ist mit dieser Fassung nicht veröffentlicht.

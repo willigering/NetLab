@@ -46,17 +46,20 @@ sealed class Dokument
             Name = g.Name,
             X = g.X,
             Y = g.Y,
-            Schnittstellen = g.Schnittstellen.Select(s => new PortDokument
+            Schnittstellen = g.Schnittstellen.Select(PortDokument.Aus).ToList(),
+            Routen = g.Routen.Select(r => new Route { Netz = r.Netz, Praefix = r.Praefix, NaechsterHop = r.NaechsterHop }).ToList(),
+            Dhcp = g.Dhcp,
+            DnsEintraege = g.DnsEintraege.Select(e => new DnsEintrag { Name = e.Name, Adresse = e.Adresse }).ToList(),
+            Filter = g.Filter.Select(f => new FilterRegel
             {
-                Name = s.Name,
-                Mac = s.Mac,
-                Aktiv = s.Aktiv,
-                Modus = s.Modus,
-                Ipv4 = s.Ipv4,
-                Praefix = s.Praefix,
-                Gateway = s.Gateway
+                Aktion = f.Aktion, Transport = f.Transport, QuellNetz = f.QuellNetz, QuellPraefix = f.QuellPraefix,
+                ZielNetz = f.ZielNetz, ZielPraefix = f.ZielPraefix, QuellPort = f.QuellPort, ZielPort = f.ZielPort
             }).ToList(),
-            Routen = g.Routen.Select(r => new Route { Netz = r.Netz, Praefix = r.Praefix, NaechsterHop = r.NaechsterHop }).ToList()
+            NatAktiv = g.NatAktiv,
+            NatAussen = g.NatAussen,
+            Http = g.Http,
+            Https = g.Https,
+            Ftp = g.Ftp
         }).ToList(),
         Kabel = projekt.Kabel.Select(k => new KabelDokument
         {
@@ -65,7 +68,8 @@ sealed class Dokument
             PortA = k.PortA,
             GeraetB = k.GeraetB,
             PortB = k.PortB,
-            Zustand = k.Zustand
+            Zustand = k.Zustand,
+            Art = k.Art
         }).ToList()
     };
 
@@ -79,17 +83,16 @@ sealed class Dokument
             Name = g.Name,
             X = g.X,
             Y = g.Y,
-            Schnittstellen = g.Schnittstellen.Select(s => new Schnittstelle
-            {
-                Name = s.Name,
-                Mac = s.Mac,
-                Aktiv = s.Aktiv,
-                Modus = s.Modus,
-                Ipv4 = s.Ipv4,
-                Praefix = s.Praefix,
-                Gateway = s.Gateway
-            }).ToList(),
-            Routen = g.Routen.Select(r => new Route { Netz = r.Netz, Praefix = r.Praefix, NaechsterHop = r.NaechsterHop }).ToList()
+            Schnittstellen = g.Schnittstellen.Select(s => s.ZuPort()).ToList(),
+            Routen = g.Routen.Select(r => new Route { Netz = r.Netz, Praefix = r.Praefix, NaechsterHop = r.NaechsterHop }).ToList(),
+            Dhcp = g.Dhcp,
+            DnsEintraege = g.DnsEintraege,
+            Filter = g.Filter,
+            NatAktiv = g.NatAktiv,
+            NatAussen = g.NatAussen,
+            Http = g.Http,
+            Https = g.Https,
+            Ftp = g.Ftp
         }).ToList(),
         Kabel = Kabel.Select(k => new Kabel
         {
@@ -98,7 +101,8 @@ sealed class Dokument
             PortA = k.PortA,
             GeraetB = k.GeraetB,
             PortB = k.PortB,
-            Zustand = k.Zustand
+            Zustand = k.Zustand,
+            Art = k.Art
         }).ToList()
     };
 }
@@ -112,6 +116,14 @@ sealed class GeraetDokument
     public double Y { get; set; }
     public List<PortDokument> Schnittstellen { get; set; } = new();
     public List<Route> Routen { get; set; } = new();
+    public DhcpPool? Dhcp { get; set; }
+    public List<DnsEintrag> DnsEintraege { get; set; } = new();
+    public List<FilterRegel> Filter { get; set; } = new();
+    public bool NatAktiv { get; set; }
+    public string NatAussen { get; set; } = "";
+    public bool Http { get; set; }
+    public bool Https { get; set; }
+    public bool Ftp { get; set; }
 }
 
 sealed class PortDokument
@@ -123,6 +135,52 @@ sealed class PortDokument
     public string Ipv4 { get; set; } = "";
     public int Praefix { get; set; }
     public string Gateway { get; set; } = "";
+    public PortModus VlanModus { get; set; } = PortModus.Access;
+    public int Vlan { get; set; } = 1;
+    public int NativeVlan { get; set; } = 1;
+    public string ErlaubteVlans { get; set; } = "";
+    public string Ipv6 { get; set; } = "";
+    public int Ipv6Praefix { get; set; } = 64;
+    public string Gateway6 { get; set; } = "";
+    public string Dns { get; set; } = "";
+
+    public static PortDokument Aus(Schnittstelle s) => new()
+    {
+        Name = s.Name,
+        Mac = s.Mac,
+        Aktiv = s.Aktiv,
+        Modus = s.Modus,
+        Ipv4 = s.Ipv4,
+        Praefix = s.Praefix,
+        Gateway = s.Gateway,
+        VlanModus = s.VlanModus,
+        Vlan = s.Vlan == 0 ? 1 : s.Vlan,
+        NativeVlan = s.NativeVlan == 0 ? 1 : s.NativeVlan,
+        ErlaubteVlans = s.ErlaubteVlans,
+        Ipv6 = s.Ipv6,
+        Ipv6Praefix = s.Ipv6Praefix,
+        Gateway6 = s.Gateway6,
+        Dns = s.Dns
+    };
+
+    public Schnittstelle ZuPort() => new()
+    {
+        Name = Name,
+        Mac = Mac,
+        Aktiv = Aktiv,
+        Modus = Modus,
+        Ipv4 = Ipv4,
+        Praefix = Praefix,
+        Gateway = Gateway,
+        VlanModus = VlanModus,
+        Vlan = Vlan == 0 ? 1 : Vlan,
+        NativeVlan = NativeVlan == 0 ? 1 : NativeVlan,
+        ErlaubteVlans = ErlaubteVlans,
+        Ipv6 = Ipv6,
+        Ipv6Praefix = Ipv6Praefix == 0 ? 64 : Ipv6Praefix,
+        Gateway6 = Gateway6,
+        Dns = Dns
+    };
 }
 
 sealed class KabelDokument
@@ -133,4 +191,5 @@ sealed class KabelDokument
     public string GeraetB { get; set; } = "";
     public string PortB { get; set; } = "";
     public KabelZustand Zustand { get; set; }
+    public KabelArt Art { get; set; }
 }
