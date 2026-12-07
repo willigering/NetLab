@@ -1,0 +1,57 @@
+name: NetLab Windows-Release
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pruefen:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet test tests/NetLab.Tests/NetLab.Tests.csproj -c Release
+      - run: dotnet build src/NetLab.App/NetLab.App.csproj -c Release
+      - name: WPF-Selbsttest
+        shell: pwsh
+        run: |
+          $env:NETLAB_SELBSTTEST = '1'
+          $exe = 'src/NetLab.App/bin/Release/net10.0-windows/NetLab.exe'
+          $p = Start-Process $exe -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill(); throw 'WPF-Selbsttest reagiert nicht' }
+          Get-Content (Join-Path $env:TEMP 'netlab-selbsttest.txt')
+          if ($p.ExitCode -ne 0) { throw "WPF-Selbsttest: $($p.ExitCode)" }
+  release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: pruefen
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: choco install nsis -y
+      - name: Windows-Pakete
+        shell: pwsh
+        run: |
+          $target = Join-Path $env:LOCALAPPDATA 'nsis/nsis-3.11'
+          New-Item -ItemType Directory -Force $target | Out-Null
+          Copy-Item "${env:ProgramFiles(x86)}\NSIS\*" $target -Recurse -Force
+          ./installer/release-bauen.ps1
+      - name: Installer testen und veröffentlichen
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = 'v' + ([xml](Get-Content src/NetLab.App/NetLab.App.csproj -Raw)).Project.PropertyGroup.Version
+          $setup = (Resolve-Path release/NetLab-Setup.exe).Path
+          $dir = Join-Path $env:RUNNER_TEMP NetLab
+          $p = Start-Process $setup -ArgumentList "/S /D=$dir" -PassThru -Wait
+          if ($p.ExitCode -ne 0 -or !(Test-Path "$dir/NetLab.exe")) { throw 'Installation fehlgeschlagen' }
+          Get-Content release/SHA256SUMS.txt
+          gh release create $tag --target $env:GITHUB_SHA --latest --title "NetLab $tag" --notes-file Versionshinweise.txt release/NetLab-Setup.exe release/NetLab-Windows.zip release/NetLab-Setup.exe.sha256 release/NetLab-Windows.zip.sha256 release/SHA256SUMS.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Release fehlgeschlagen' }
