@@ -130,6 +130,7 @@ public partial class MainWindow
             {
                 if (!DarfErsetzen()) return;
                 SetzeProjekt(dieses.Anfang(), null, true);
+                ZeigeAktiveAufgabe(dieses);
                 ZeigeBereich("werkstatt");
                 Status(dieses.Titel + " geladen.");
             };
@@ -140,25 +141,7 @@ public partial class MainWindow
             };
             pruefen.Click += (_, _) =>
             {
-                var mangel = dieses.Pruefen(projekt);
-                if (mangel == null)
-                {
-                    ergebnis.Text = "Bestanden. Die geforderte Erreichbarkeit stimmt.";
-                    ergebnis.Foreground = (Brush)FindResource("Ok");
-                    if (freigeschalteteErfolge.Add("aufgabe-" + dieses.Id))
-                    {
-                        aufgabenErfolge++;
-                        SchalteErfolg("erste-aufgabe", "Erste behobene Aufgabe");
-                        if (new[] { "s1", "s2", "s3" }.All(id => freigeschalteteErfolge.Contains("aufgabe-" + id)))
-                            SchalteErfolg("drei-aufgaben", "Drei Aufgaben gelöst");
-                        SpeichereFortschritt();
-                    }
-                }
-                else
-                {
-                    ergebnis.Text = mangel;
-                    ergebnis.Foreground = (Brush)FindResource("Warn");
-                }
+                WerteSzenario(dieses, ergebnis);
             };
             zeile.Children.Add(laden);
             zeile.Children.Add(pruefen);
@@ -184,6 +167,58 @@ public partial class MainWindow
         }
         BauePruefung(AufgabenHost);
         BaueSubnetting(AufgabenHost);
+    }
+
+    void WerteSzenario(Szenario dieses, TextBlock ergebnis)
+    {
+                var mangel = dieses.Pruefen(projekt);
+                if (mangel == null)
+                {
+                    ergebnis.Text = "Bestanden. Die geforderte Erreichbarkeit stimmt.";
+                    ergebnis.Foreground = (Brush)FindResource("Ok");
+                    if (freigeschalteteErfolge.Add("aufgabe-" + dieses.Id))
+                    {
+                        aufgabenErfolge++;
+                        SchalteErfolg("erste-aufgabe", "Erste behobene Aufgabe");
+                        if (new[] { "s1", "s2", "s3" }.All(id => freigeschalteteErfolge.Contains("aufgabe-" + id)))
+                            SchalteErfolg("drei-aufgaben", "Drei Aufgaben gelöst");
+                        SpeichereFortschritt();
+                    }
+                }
+                else
+                {
+                    ergebnis.Text = mangel;
+                    ergebnis.Foreground = (Brush)FindResource("Warn");
+                }
+    }
+
+    void ZeigeAktiveAufgabe(Szenario dieses)
+    {
+        AktiveAufgabeTitel.Text = "Aufgabe · " + dieses.Titel;
+        AktiveAufgabePanel.Visibility = Visibility.Visible;
+        AktiveAufgabePanel.IsExpanded = true;
+        AktiveAufgabeInhalt.Children.Clear();
+        AktiveAufgabeInhalt.Children.Add(Fliesstext(dieses.Auftrag));
+        var zeile = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+        var ergebnis = Fliesstext("");
+        var hinweis = Fliesstext("");
+        var tipp = new Button { Content = "Hinweis", Style = (Style)FindResource("AktionsKnopf") };
+        var pruefen = new Button { Content = "Aufgabe auswerten", Style = (Style)FindResource("AktionsKnopf") };
+        var reset = new Button { Content = "Neu starten", Style = (Style)FindResource("AktionsKnopf") };
+        tipp.Click += (_, _) => hinweis.Text = hinweis.Text.Length == 0 ? dieses.Hinweis : "";
+        pruefen.Click += (_, _) => WerteSzenario(dieses, ergebnis);
+        reset.Click += (_, _) =>
+        {
+            if (!DarfErsetzen()) return;
+            SetzeProjekt(dieses.Anfang(), null, true);
+            ZeigeAktiveAufgabe(dieses);
+        };
+        zeile.Children.Add(tipp);
+        zeile.Children.Add(reset);
+        zeile.Children.Add(pruefen);
+        AktiveAufgabeInhalt.Children.Add(zeile);
+        AktiveAufgabeInhalt.Children.Add(hinweis);
+        AktiveAufgabeInhalt.Children.Add(ergebnis);
     }
 
     void BauePruefung(StackPanel ziel)
