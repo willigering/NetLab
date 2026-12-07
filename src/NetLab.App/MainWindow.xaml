@@ -85,8 +85,9 @@
             </DockPanel>
           </Border>
 
-          <Grid Grid.Row="0" Grid.Column="1">
+          <Grid Grid.Row="0" Grid.Column="1" MinWidth="0">
             <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
               <RowDefinition Height="Auto"/>
               <RowDefinition Height="*"/>
               <RowDefinition Height="Auto"/>
@@ -94,7 +95,7 @@
             <Border Background="#101C28" Padding="8,6" BorderBrush="{StaticResource Linie}" BorderThickness="0,0,0,1">
               <DockPanel>
                 <TextBlock x:Name="ProjektTitel" Text="Firmennetz" VerticalAlignment="Center" Margin="8,0,12,0" FontWeight="SemiBold"/>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <WrapPanel HorizontalAlignment="Right">
                   <Button Content="Auswahl" x:Name="AuswahlKnopf" Style="{StaticResource AktionsKnopf}" Click="Auswahl_Click"/>
                   <Button Content="Verbinden" x:Name="VerbindenKnopf" Style="{StaticResource AktionsKnopf}" Click="Verbinden_Click"/>
                   <Button Content="Rückgängig" Style="{StaticResource AktionsKnopf}" Click="Rueck_Click"/>
@@ -102,10 +103,14 @@
                   <Button Content="Löschen" Style="{StaticResource AktionsKnopf}" Click="Loeschen_Click"/>
                   <Button Content="Anordnen" Style="{StaticResource AktionsKnopf}" Click="Anordnen_Click"/>
                   <CheckBox x:Name="RasterKasten" Content="Raster" IsChecked="True" VerticalAlignment="Center" Margin="8,0" Checked="Raster_Changed" Unchecked="Raster_Changed"/>
-                </StackPanel>
+                </WrapPanel>
               </DockPanel>
             </Border>
-            <ScrollViewer x:Name="Scroller" Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="#0B1620">
+            <Expander x:Name="AktiveAufgabePanel" Grid.Row="1" Visibility="Collapsed" IsExpanded="True" Margin="6" Foreground="{StaticResource Text}" Background="{StaticResource Karte}">
+              <Expander.Header><TextBlock x:Name="AktiveAufgabeTitel" FontWeight="SemiBold" Foreground="{StaticResource Akzent}" TextWrapping="Wrap"/></Expander.Header>
+              <ScrollViewer MaxHeight="190" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="AktiveAufgabeInhalt" Margin="10,6"/></ScrollViewer>
+            </Expander>
+            <ScrollViewer x:Name="Scroller" Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="#0B1620">
               <local:RasterLeinwand x:Name="Welt" Width="2400" Height="1600" Background="#0B1620"
                                     AllowDrop="True"
                                     DragOver="Welt_DragOver" Drop="Welt_Drop"
@@ -114,7 +119,7 @@
                                     MouseLeftButtonUp="Welt_MouseLeftButtonUp"
                                     PreviewMouseWheel="Welt_MouseWheel"/>
             </ScrollViewer>
-            <Border Grid.Row="2" Background="#101C28" Padding="10,6">
+            <Border Grid.Row="3" Background="#101C28" Padding="10,6">
               <TextBlock x:Name="StatusText" Foreground="{StaticResource Gedimmt}" TextWrapping="Wrap"
                          Text="Simulation bleibt im Programm. Es wird nichts ins physische Netz gesendet."/>
             </Border>
@@ -133,12 +138,12 @@
                   <ComboBox x:Name="PingQuelle" Margin="0,2,0,6"/>
                   <TextBlock Text="Ziel-IPv4" Foreground="{StaticResource Gedimmt}" FontSize="12"/>
                   <TextBox x:Name="ZielBox" Text="192.168.20.10" Margin="0,2,0,8" TextChanged="Ziel_TextChanged"/>
-                  <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                  <WrapPanel Margin="0,0,0,6">
                     <Button x:Name="StartKnopf" Content="Start" Style="{StaticResource AktionsKnopf}" Click="Start_Click"/>
                     <Button x:Name="PauseKnopf" Content="Pause" Style="{StaticResource AktionsKnopf}" Click="Pause_Click" IsEnabled="False"/>
                     <Button x:Name="StoppKnopf" Content="Stopp" Style="{StaticResource AktionsKnopf}" Click="Stopp_Click" IsEnabled="False" ToolTip="Es läuft keine Wiedergabe. Der Ping wird sofort berechnet."/>
                     <Button x:Name="SchrittKnopf" Content="Schritt" Style="{StaticResource AktionsKnopf}" Click="Schritt_Click"/>
-                  </StackPanel>
+                  </WrapPanel>
                   <Button x:Name="ResetKnopf" Content="Zurücksetzen" Style="{StaticResource AktionsKnopf}" HorizontalAlignment="Left" Click="Reset_Click" IsEnabled="False" ToolTip="Leert ARP-Cache, MAC-Tabellen und die letzte Paketspur."/>
                   <DockPanel Margin="0,6,0,0">
                     <TextBlock Text="Wiedergabe" Foreground="{StaticResource Gedimmt}" FontSize="12" VerticalAlignment="Center"/>
