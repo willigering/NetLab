@@ -1,6 +1,10 @@
-NetLab 0.2.0
+NetLab 0.3.0
 Entwickler: Willi Gering
 Gering Digital
+
+Oberfläche mit kleinen Ecken, klaren Arbeitsflächen und türkisem Akzent. Der Netzwerkhintergrund ist ein abstraktes Netz in Titel, Gerätebibliothek und Lernseiten. Er lässt sich in den Einstellungen abschalten. Die Arbeitsfläche bleibt ruhig, damit die Dekoration nicht mit einer Simulationsleitung verwechselt wird.
+
+Geräte sind kompakte Karten. Grün, Rot und gedimmt folgen dem Simulationszustand. Laufende Pakete sind nach Protokoll gekennzeichnet, unter anderem ARP, ICMP und DNS.
 
 Netzwerkwerkstatt mit VLAN, DHCP, DNS, TCP-Handshake, UDP, NAT, Firewall, IPv6 und WLAN über einen Access Point.
 

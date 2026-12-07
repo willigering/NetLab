@@ -16,8 +16,11 @@ namespace NetLab;
 
 public partial class MainWindow : Window
 {
-    const double KartenBreite = 148;
-    const double KartenHoehe = 72;
+    const double KartenBreite = 172;
+    const double KartenHoehe = 68;
+    DoubleCollection? strichWlan;
+    DoubleCollection? strichFaser;
+    DoubleCollection? strichWan;
     const double RasterSchritt = 24;
 
     readonly bool selbsttest = Environment.GetEnvironmentVariable("NETLAB_SELBSTTEST") == "1";
@@ -59,7 +62,9 @@ public partial class MainWindow : Window
     bool spielt;
     bool pause;
     readonly DispatcherTimer spielTimer;
-    Ellipse? paketPunkt;
+    Border? paketMarke;
+    bool warMinimiert;
+    readonly Dictionary<string, SolidColorBrush> protokollPinsel = new();
 
     readonly List<string> befehlVerlauf = new();
     int verlaufZeiger = -1;
@@ -88,10 +93,9 @@ public partial class MainWindow : Window
             SetzeProjekt(Beispiel.Firmennetz(), null, false);
         BauePalette();
         TerminalAusgabe.Text = "Befehle wirken nur in der Simulation. „hilfe“ listet Version " + Produkt.Version + ".\n";
-        WellenFeld.Aktiv = wellenAn && !selbsttest && !bildlauf;
-        WellenFeld.Anwenden();
+        StateChanged += (_, _) => FensterZustand();
         Closing += (_, _) => BeimSchliessen();
-        Closed += (_, _) => { WellenFeld.Stopp(); spielTimer.Stop(); };
+        Closed += (_, _) => { NetzHintergrund.SetzeLauf(false); spielTimer.Stop(); };
         PreviewKeyDown += VorschauTaste;
         Loaded += async (_, _) =>
         {
@@ -164,12 +168,28 @@ public partial class MainWindow : Window
         WindowState = WindowState.Normal;
         Left = 20;
         Top = 20;
+        Width = 1100;
+        Height = 720;
+        UpdateLayout();
+        SpeichereBild(IoPath.Combine(ordner, "schmal.png"));
         Width = 1920;
         Height = 1080;
         UpdateLayout();
         StarteBerechnung(abspielen: false);
         UpdateLayout();
         SpeichereBild(IoPath.Combine(ordner, "werkstatt.png"));
+        ZeigeAktiveAufgabe(Szenarien.Alle[0]);
+        UpdateLayout();
+        SpeichereBild(IoPath.Combine(ordner, "aufgabe.png"));
+        Einstellungen_Click(this, new RoutedEventArgs());
+        UpdateLayout();
+        SpeichereBild(IoPath.Combine(ordner, "einstellungen.png"));
+        DialogZu();
+        SetzeProjekt(Szenarien.Alle[0].Anfang(), null, false);
+        ZeigeAktiveAufgabe(Szenarien.Alle[0]);
+        ZeigeBereich("werkstatt");
+        UpdateLayout();
+        SpeichereBild(IoPath.Combine(ordner, "stoerung.png"));
         ZeigeBereich("lernpfad");
         UpdateLayout();
         SpeichereBild(IoPath.Combine(ordner, "lernpfad.png"));
@@ -306,7 +326,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            NetLabDialog.Show(this, "Die Sicherung konnte nicht geschrieben werden: " + ex.Message, "NetLab");
+            NetLabDialog.Show(this, "Die Sicherung konnte nicht geschrieben werden: " + ex.Message, "Sicherung", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -384,45 +404,60 @@ public partial class MainWindow : Window
     void BauePalette()
     {
         Palette.Children.Clear();
-        foreach (var art in new[] { GeraeteArt.Pc, GeraeteArt.Server, GeraeteArt.Switch, GeraeteArt.Router, GeraeteArt.Firewall, GeraeteArt.AccessPoint })
+        GruppenTitel("Endgeräte");
+        PaletteZeile(GeraeteArt.Pc, "PC");
+        PaletteZeile(GeraeteArt.Server, "Server");
+        GruppenTitel("Netzwerkgeräte");
+        PaletteZeile(GeraeteArt.Switch, "Switch");
+        PaletteZeile(GeraeteArt.Router, "Router");
+        PaletteZeile(GeraeteArt.Firewall, "Firewall");
+        PaletteZeile(GeraeteArt.AccessPoint, "Access Point");
+    }
+
+    void GruppenTitel(string text)
+    {
+        Palette.Children.Add(new TextBlock
         {
-            var zeile = new Border
-            {
-                Background = new SolidColorBrush(Color.FromRgb(0x10, 0x1C, 0x28)),
-                BorderBrush = (Brush)FindResource("Linie"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(8),
-                Margin = new Thickness(0, 0, 0, 8),
-                Cursor = Cursors.Hand,
-                Tag = art
-            };
-            var raster = new Grid();
-            raster.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
-            raster.ColumnDefinitions.Add(new ColumnDefinition());
-            var icon = GeraeteIcon(art);
-            icon.VerticalAlignment = VerticalAlignment.Center;
-            var name = new TextBlock
-            {
-                Text = art switch
-                {
-                    GeraeteArt.Pc => "PC",
-                    GeraeteArt.Server => "Server",
-                    GeraeteArt.Switch => "Switch",
-                    GeraeteArt.Router => "Router",
-                    GeraeteArt.Firewall => "Firewall",
-                    _ => "Access Point"
-                },
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(8, 0, 0, 0)
-            };
-            Grid.SetColumn(name, 1);
-            raster.Children.Add(icon);
-            raster.Children.Add(name);
-            zeile.Child = raster;
-            zeile.MouseMove += Palette_MouseMove;
-            Palette.Children.Add(zeile);
-        }
+            Text = text,
+            Foreground = (Brush)FindResource("Gedimmt"),
+            FontSize = 11,
+            Margin = new Thickness(2, 6, 0, 4)
+        });
+    }
+
+    void PaletteZeile(GeraeteArt art, string name)
+    {
+        var zeile = new Border
+        {
+            Background = (Brush)FindResource("Flaeche"),
+            BorderBrush = (Brush)FindResource("Linie"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(2),
+            Padding = new Thickness(8, 4, 8, 4),
+            Margin = new Thickness(0, 0, 0, 4),
+            Cursor = Cursors.Hand,
+            Tag = art
+        };
+        var raster = new Grid();
+        raster.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(32) });
+        raster.ColumnDefinitions.Add(new ColumnDefinition());
+        var icon = GeraeteIcon(art);
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        var beschriftung = new TextBlock
+        {
+            Text = name,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(8, 0, 0, 0),
+            FontSize = 13
+        };
+        Grid.SetColumn(beschriftung, 1);
+        raster.Children.Add(icon);
+        raster.Children.Add(beschriftung);
+        zeile.Child = raster;
+        zeile.MouseEnter += (_, _) => zeile.Background = (Brush)FindResource("Hover");
+        zeile.MouseLeave += (_, _) => zeile.Background = (Brush)FindResource("Flaeche");
+        zeile.MouseMove += Palette_MouseMove;
+        Palette.Children.Add(zeile);
     }
 
     void Palette_MouseMove(object sender, MouseEventArgs e)
@@ -457,15 +492,14 @@ public partial class MainWindow : Window
 
     void ZeichneAlles()
     {
-        paketPunkt = null;
+        paketMarke = null;
         Welt.Children.Clear();
         karten.Clear();
         leitungen.Clear();
         foreach (var kabel in projekt.Kabel)
         {
-            var linie = new Line { StrokeThickness = kabel.Id == kabelAuswahl ? 3.2 : 1.8, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
-            linie.Stroke = KabelPinsel(kabel.Zustand);
-            linie.Tag = kabel.Id;
+            var linie = new Line { Tag = kabel.Id, IsHitTestVisible = false };
+            SetzeLeitung(linie, kabel);
             Welt.Children.Add(linie);
             leitungen.Add((kabel, linie));
         }
@@ -486,22 +520,53 @@ public partial class MainWindow : Window
             Background = (Brush)FindResource("Karte"),
             BorderBrush = gewaehlt ? (Brush)FindResource("Akzent") : (Brush)FindResource("Linie"),
             BorderThickness = new Thickness(gewaehlt ? 2 : 1),
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = new CornerRadius(2),
             Cursor = Cursors.SizeAll,
-            ToolTip = geraet.Name
+            ToolTip = geraet.Name + " · " + LampeText(GeraetLampe(geraet))
         };
-        var raster = new Grid { Margin = new Thickness(8, 6, 8, 6) };
-        raster.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
+        var raster = new Grid { Margin = new Thickness(8, 5, 8, 4) };
+        raster.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        raster.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        raster.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
         raster.ColumnDefinitions.Add(new ColumnDefinition());
         var icon = GeraeteIcon(geraet.Art);
         icon.VerticalAlignment = VerticalAlignment.Center;
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
-        text.Children.Add(new TextBlock { Text = geraet.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 12, 0) };
+        text.Children.Add(new TextBlock { Text = geraet.Name, FontWeight = FontWeights.SemiBold, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis });
         text.Children.Add(new TextBlock { Text = Untertitel(geraet), Foreground = (Brush)FindResource("Gedimmt"), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis });
         Grid.SetColumn(text, 1);
+        var leds = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0) };
+        Grid.SetRow(leds, 1);
+        Grid.SetColumnSpan(leds, 2);
+        foreach (var port in geraet.Schnittstellen)
+        {
+            var lampe = PortLampe(geraet, port);
+            leds.Children.Add(new Rectangle
+            {
+                Width = 8,
+                Height = 4,
+                Margin = new Thickness(0, 0, 3, 0),
+                Fill = LampePinsel(lampe),
+                IsHitTestVisible = false
+            });
+        }
+        var status = new Rectangle
+        {
+            Width = 7,
+            Height = 7,
+            Fill = LampePinsel(GeraetLampe(geraet)),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 6, 6, 0),
+            IsHitTestVisible = false
+        };
+        var wurzel = new Grid();
         raster.Children.Add(icon);
         raster.Children.Add(text);
-        rahmen.Child = raster;
+        raster.Children.Add(leds);
+        wurzel.Children.Add(raster);
+        wurzel.Children.Add(status);
+        rahmen.Child = wurzel;
         rahmen.MouseLeftButtonDown += (_, e) => KarteDown(geraet, e);
 
         var box = new StackPanel { Width = KartenBreite };
@@ -516,9 +581,10 @@ public partial class MainWindow : Window
                 {
                     Content = port.Name,
                     FontSize = 10,
+                    MinHeight = 18,
                     Margin = new Thickness(0, 0, 4, 4),
-                    Padding = new Thickness(4, 2, 4, 2),
-                    Background = belegt ? new SolidColorBrush(Color.FromRgb(0x16, 0x48, 0x5A)) : new SolidColorBrush(Color.FromRgb(0x10, 0x1C, 0x28)),
+                    Padding = new Thickness(4, 1, 4, 1),
+                    Background = belegt ? (Brush)FindResource("Auswahl") : (Brush)FindResource("Flaeche"),
                     Foreground = (Brush)FindResource("Text"),
                     BorderBrush = (Brush)FindResource("Linie"),
                     Cursor = Cursors.Hand,
@@ -551,64 +617,58 @@ public partial class MainWindow : Window
 
     static FrameworkElement GeraeteIcon(GeraeteArt art)
     {
-        var strich = art switch
-        {
-            GeraeteArt.Pc => "#1597D4",
-            GeraeteArt.Server => "#00D9DF",
-            GeraeteArt.Switch => "#22C55E",
-            GeraeteArt.Firewall => "#EF4444",
-            GeraeteArt.AccessPoint => "#E0B15C",
-            _ => "#F59E0B"
-        };
-        var flaeche = new Canvas { Width = 32, Height = 32 };
-        var pinsel = Hex(strich);
-        var fuellung = Hex("#102833");
+        var strich = Hex("#8FE7EA");
+        var fuellung = Hex("#101820");
+        var kern = Hex("#00D9DF");
+        var flaeche = new Canvas { Width = 28, Height = 24, IsHitTestVisible = false };
         if (art == GeraeteArt.Pc)
         {
-            flaeche.Children.Add(Kasten(4, 4, 24, 16, pinsel, fuellung));
-            flaeche.Children.Add(Kasten(12, 20, 8, 3, pinsel, pinsel));
-            flaeche.Children.Add(Kasten(8, 23, 16, 2, pinsel, pinsel));
+            flaeche.Children.Add(Kasten(2, 1, 24, 14, strich, fuellung));
+            flaeche.Children.Add(Kasten(11, 15, 6, 3, strich, kern));
+            flaeche.Children.Add(Kasten(7, 18, 14, 2, strich, kern));
         }
         else if (art == GeraeteArt.Server)
         {
-            flaeche.Children.Add(Kasten(5, 3, 22, 7, pinsel, fuellung));
-            flaeche.Children.Add(Kasten(5, 12, 22, 7, pinsel, fuellung));
-            flaeche.Children.Add(Kasten(5, 21, 22, 7, pinsel, fuellung));
+            flaeche.Children.Add(Kasten(3, 1, 22, 6, strich, fuellung));
+            flaeche.Children.Add(Kasten(3, 9, 22, 6, strich, fuellung));
+            flaeche.Children.Add(Kasten(3, 17, 22, 6, strich, fuellung));
+            flaeche.Children.Add(Kasten(6, 3, 3, 2, kern, kern));
+            flaeche.Children.Add(Kasten(6, 11, 3, 2, kern, kern));
+            flaeche.Children.Add(Kasten(6, 19, 3, 2, kern, kern));
         }
         else if (art == GeraeteArt.Switch)
         {
-            flaeche.Children.Add(Kasten(3, 8, 26, 16, pinsel, fuellung));
+            flaeche.Children.Add(Kasten(1, 6, 26, 14, strich, fuellung));
             for (var i = 0; i < 4; i++)
-                flaeche.Children.Add(Kasten(6 + i * 6, 14, 4, 4, pinsel, pinsel));
+                flaeche.Children.Add(Kasten(4 + i * 6, 10, 4, 6, kern, kern));
+        }
+        else if (art == GeraeteArt.Router)
+        {
+            flaeche.Children.Add(Kasten(1, 5, 26, 14, strich, fuellung));
+            flaeche.Children.Add(Kasten(5, 10, 5, 4, kern, kern));
+            flaeche.Children.Add(Kasten(12, 10, 5, 4, kern, kern));
+            flaeche.Children.Add(Kasten(19, 10, 4, 4, kern, kern));
+        }
+        else if (art == GeraeteArt.Firewall)
+        {
+            flaeche.Children.Add(Kasten(2, 2, 24, 20, strich, fuellung));
+            flaeche.Children.Add(Kasten(6, 6, 16, 2, kern, kern));
+            flaeche.Children.Add(Kasten(6, 11, 16, 2, kern, kern));
+            flaeche.Children.Add(Kasten(6, 16, 16, 2, kern, kern));
         }
         else
         {
-            flaeche.Children.Add(new Ellipse
-            {
-                Width = 22,
-                Height = 22,
-                Stroke = pinsel,
-                StrokeThickness = 1.6,
-                Fill = fuellung
-            });
-            Canvas.SetLeft(flaeche.Children[0], 5);
-            Canvas.SetTop(flaeche.Children[0], 5);
-            flaeche.Children.Add(new TextBlock
-            {
-                Text = art switch { GeraeteArt.Firewall => "FW", GeraeteArt.AccessPoint => "AP", _ => "R" },
-                Foreground = pinsel,
-                FontWeight = FontWeights.Bold,
-                FontSize = art == GeraeteArt.Firewall ? 9 : 12
-            });
-            Canvas.SetLeft(flaeche.Children[1], art == GeraeteArt.Firewall ? 6 : 11);
-            Canvas.SetTop(flaeche.Children[1], 7);
+            flaeche.Children.Add(Kasten(6, 8, 16, 12, strich, fuellung));
+            flaeche.Children.Add(Kasten(9, 1, 2, 7, kern, kern));
+            flaeche.Children.Add(Kasten(17, 1, 2, 7, kern, kern));
+            flaeche.Children.Add(Kasten(9, 12, 10, 2, kern, kern));
         }
         return flaeche;
     }
 
     static Rectangle Kasten(double x, double y, double b, double h, Brush strich, Brush fuellung)
     {
-        var rect = new Rectangle { Width = b, Height = h, Stroke = strich, StrokeThickness = 1.4, Fill = fuellung, RadiusX = 1.5, RadiusY = 1.5 };
+        var rect = new Rectangle { Width = b, Height = h, Stroke = strich, StrokeThickness = 1, Fill = fuellung };
         Canvas.SetLeft(rect, x);
         Canvas.SetTop(rect, y);
         return rect;
@@ -681,18 +741,88 @@ public partial class MainWindow : Window
             linie.Y1 = a.Y + KartenHoehe / 2;
             linie.X2 = b.X + KartenBreite / 2;
             linie.Y2 = b.Y + KartenHoehe / 2;
-            linie.Stroke = KabelPinsel(kabel.Zustand);
-            linie.StrokeThickness = kabel.Id == kabelAuswahl ? 3.2 : 1.8;
+            SetzeLeitung(linie, kabel);
         }
     }
 
-    Brush KabelPinsel(KabelZustand zustandKabel) => zustandKabel switch
+    void SetzeLeitung(Line linie, Kabel kabel)
     {
-        KabelZustand.Aktiv => (Brush)FindResource("Ok"),
-        KabelZustand.Unterbrochen => (Brush)FindResource("Fehler"),
-        KabelZustand.Initialisiert => (Brush)FindResource("Warn"),
-        _ => (Brush)FindResource("Gedimmt")
+        var gedimmt = kabel.Zustand is KabelZustand.Deaktiviert || (kabel.Zustand == KabelZustand.Aktiv && !EndpunkteAktiv(kabel));
+        linie.Stroke = kabel.Zustand switch
+        {
+            KabelZustand.Unterbrochen => (Brush)FindResource("Fehler"),
+            KabelZustand.Initialisiert => (Brush)FindResource("Warn"),
+            KabelZustand.Aktiv when !gedimmt => (Brush)FindResource("Ok"),
+            _ => (Brush)FindResource("Gedimmt")
+        };
+        linie.StrokeThickness = kabel.Id == kabelAuswahl ? 3 : 1.6;
+        linie.StrokeStartLineCap = PenLineCap.Flat;
+        linie.StrokeEndLineCap = PenLineCap.Flat;
+        linie.StrokeDashArray = kabel.Art switch
+        {
+            KabelArt.Wlan => Muster(ref strichWlan, 1, 1.6),
+            KabelArt.Glasfaser => Muster(ref strichFaser, 5, 2),
+            KabelArt.Wan => Muster(ref strichWan, 8, 3),
+            _ => null
+        };
+        linie.Opacity = gedimmt || kabel.Zustand == KabelZustand.Deaktiviert ? 0.45 : 1;
+    }
+
+    bool EndpunkteAktiv(Kabel kabel)
+    {
+        var a = projekt.Finde(kabel.GeraetA)?.Port(kabel.PortA);
+        var b = projekt.Finde(kabel.GeraetB)?.Port(kabel.PortB);
+        return a is { Aktiv: true } && b is { Aktiv: true };
+    }
+
+    enum Lampe { Ruhend, Aktiv, Stoerung, Aufbau }
+
+    Lampe PortLampe(Geraet geraet, Schnittstelle port)
+    {
+        if (!port.Aktiv) return Lampe.Ruhend;
+        var kabel = projekt.BelegterPort(geraet.Id, port.Name);
+        if (kabel == null) return Lampe.Ruhend;
+        return kabel.Zustand switch
+        {
+            KabelZustand.Aktiv => Lampe.Aktiv,
+            KabelZustand.Unterbrochen => Lampe.Stoerung,
+            KabelZustand.Initialisiert => Lampe.Aufbau,
+            _ => Lampe.Ruhend
+        };
+    }
+
+    Lampe GeraetLampe(Geraet geraet)
+    {
+        var lampen = geraet.Schnittstellen.Select(port => PortLampe(geraet, port)).ToList();
+        if (lampen.Contains(Lampe.Stoerung)) return Lampe.Stoerung;
+        if (lampen.Contains(Lampe.Aktiv)) return Lampe.Aktiv;
+        if (lampen.Contains(Lampe.Aufbau)) return Lampe.Aufbau;
+        return Lampe.Ruhend;
+    }
+
+    Brush LampePinsel(Lampe lampe) => lampe switch
+    {
+        Lampe.Aktiv => (Brush)FindResource("Ok"),
+        Lampe.Stoerung => (Brush)FindResource("Fehler"),
+        Lampe.Aufbau => (Brush)FindResource("Warn"),
+        _ => (Brush)FindResource("Leise")
     };
+
+    static string LampeText(Lampe lampe) => lampe switch
+    {
+        Lampe.Aktiv => "Aktive Verbindung",
+        Lampe.Stoerung => "Gestörte Verbindung",
+        Lampe.Aufbau => "Verbindung wird initialisiert",
+        _ => "Keine aktive Verbindung"
+    };
+
+    static DoubleCollection Muster(ref DoubleCollection? ziel, double an, double aus)
+    {
+        if (ziel != null) return ziel;
+        ziel = new DoubleCollection { an, aus };
+        ziel.Freeze();
+        return ziel;
+    }
 
     void Welt_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
@@ -1577,30 +1707,87 @@ public partial class MainWindow : Window
     {
         if (schritt.VonGeraetId == null || schritt.NachGeraetId == null)
         {
-            if (paketPunkt != null) paketPunkt.Visibility = Visibility.Collapsed;
+            if (paketMarke != null) paketMarke.Visibility = Visibility.Collapsed;
             return;
         }
         var von = projekt.Finde(schritt.VonGeraetId);
         var nach = projekt.Finde(schritt.NachGeraetId);
         if (von == null || nach == null) return;
-        if (paketPunkt == null)
+        if (paketMarke == null)
         {
-            paketPunkt = new Ellipse { Width = 14, Height = 14, IsHitTestVisible = false };
-            Welt.Children.Add(paketPunkt);
+            paketMarke = new Border
+            {
+                CornerRadius = new CornerRadius(2),
+                Padding = new Thickness(4, 1, 4, 1),
+                BorderThickness = new Thickness(1),
+                IsHitTestVisible = false,
+                Child = new TextBlock { FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("Tinte") }
+            };
+            Welt.Children.Add(paketMarke);
         }
-        paketPunkt.Visibility = Visibility.Visible;
-        paketPunkt.Fill = schritt.Protokoll.Contains("ARP", StringComparison.OrdinalIgnoreCase) || schritt.Protokoll.Contains("ND", StringComparison.OrdinalIgnoreCase)
-            ? (Brush)FindResource("Warn")
-            : schritt.Protokoll.Contains("DHCP", StringComparison.OrdinalIgnoreCase) || schritt.Protokoll.Contains("DNS", StringComparison.OrdinalIgnoreCase)
-                ? (Brush)FindResource("Blau")
-                : (Brush)FindResource("Ok");
-        var x1 = von.X + KartenBreite / 2;
-        var y1 = von.Y + KartenHoehe / 2;
-        var x2 = nach.X + KartenBreite / 2;
-        var y2 = nach.Y + KartenHoehe / 2;
+        var kuerzel = ProtokollKuerzel(ProtokollName(schritt));
+        ((TextBlock)paketMarke.Child).Text = kuerzel;
+        var farbe = ProtokollPinsel(kuerzel);
+        paketMarke.Background = farbe;
+        paketMarke.BorderBrush = farbe;
+        paketMarke.Visibility = Visibility.Visible;
+        var x1 = von.X + KartenBreite / 2 - 16;
+        var y1 = von.Y + KartenHoehe / 2 - 8;
+        var x2 = nach.X + KartenBreite / 2 - 16;
+        var y2 = nach.Y + KartenHoehe / 2 - 8;
         var dauer = TimeSpan.FromMilliseconds(Math.Max(80, SpielIntervall().TotalMilliseconds - 40));
-        paketPunkt.BeginAnimation(Canvas.LeftProperty, new DoubleAnimation(x1, x2, dauer));
-        paketPunkt.BeginAnimation(Canvas.TopProperty, new DoubleAnimation(y1, y2, dauer));
+        paketMarke.BeginAnimation(Canvas.LeftProperty, new DoubleAnimation(x1, x2, dauer));
+        paketMarke.BeginAnimation(Canvas.TopProperty, new DoubleAnimation(y1, y2, dauer));
+    }
+
+    static string ProtokollName(Schritt schritt)
+    {
+        var paket = schritt.Paket?.Protokoll;
+        return string.IsNullOrWhiteSpace(paket) ? schritt.Protokoll : paket;
+    }
+
+    static string ProtokollKuerzel(string name)
+    {
+        if (name.Contains("ARP", StringComparison.OrdinalIgnoreCase)) return "ARP";
+        if (name.Contains("DHCP", StringComparison.OrdinalIgnoreCase)) return "DHCP";
+        if (name.Contains("DNS", StringComparison.OrdinalIgnoreCase)) return "DNS";
+        if (name.Contains("ICMPv6", StringComparison.OrdinalIgnoreCase) || name.Contains("ND", StringComparison.OrdinalIgnoreCase)) return "ND";
+        if (name.Contains("ICMP", StringComparison.OrdinalIgnoreCase)) return "ICMP";
+        if (name.Contains("TCP", StringComparison.OrdinalIgnoreCase)) return "TCP";
+        if (name.Contains("UDP", StringComparison.OrdinalIgnoreCase)) return "UDP";
+        if (name.Contains("VLAN", StringComparison.OrdinalIgnoreCase)) return "VLAN";
+        if (name.Contains("NAT", StringComparison.OrdinalIgnoreCase)) return "NAT";
+        if (name.Contains("Firewall", StringComparison.OrdinalIgnoreCase)) return "FW";
+        if (name.Contains("IPv6", StringComparison.OrdinalIgnoreCase)) return "IPv6";
+        if (name.Contains("Ethernet", StringComparison.OrdinalIgnoreCase)) return "ETH";
+        if (name.Contains("IPv4", StringComparison.OrdinalIgnoreCase)) return "IPv4";
+        var rein = name.Split(' ')[0];
+        return rein.Length <= 5 ? rein : rein[..5];
+    }
+
+    Brush ProtokollPinsel(string kuerzel)
+    {
+        if (protokollPinsel.TryGetValue(kuerzel, out var vorhanden)) return vorhanden;
+        var farbe = kuerzel switch
+        {
+            "ARP" => Color.FromRgb(0xE8, 0xA8, 0x5E),
+            "ICMP" => Color.FromRgb(0x22, 0xC5, 0x5E),
+            "DNS" => Color.FromRgb(0x3A, 0xA0, 0xFF),
+            "DHCP" => Color.FromRgb(0xC9, 0xA2, 0x27),
+            "TCP" => Color.FromRgb(0x00, 0xD9, 0xDF),
+            "UDP" => Color.FromRgb(0x7A, 0xA2, 0xFF),
+            "ND" => Color.FromRgb(0x5E, 0xE0, 0xC5),
+            "VLAN" => Color.FromRgb(0xC4, 0xB5, 0xFD),
+            "NAT" => Color.FromRgb(0xE0, 0xB1, 0x5C),
+            "FW" => Color.FromRgb(0xF0, 0xA0, 0xA0),
+            "ETH" => Color.FromRgb(0x9B, 0xB0, 0xC2),
+            "IPv6" => Color.FromRgb(0x7D, 0xD3, 0xFC),
+            _ => Color.FromRgb(0x00, 0xD9, 0xDF)
+        };
+        var pinsel = new SolidColorBrush(farbe);
+        pinsel.Freeze();
+        protokollPinsel[kuerzel] = pinsel;
+        return pinsel;
     }
 
     TimeSpan SpielIntervall() => TimeSpan.FromMilliseconds(1100 / Math.Max(1, Tempo.Value));
@@ -1622,7 +1809,7 @@ public partial class MainWindow : Window
         spielt = false;
         pause = false;
         spielTimer.Stop();
-        if (paketPunkt != null) paketPunkt.Visibility = Visibility.Collapsed;
+        if (paketMarke != null) paketMarke.Visibility = Visibility.Collapsed;
         if (leer)
         {
             letzterPing = null;
@@ -1691,16 +1878,37 @@ public partial class MainWindow : Window
         SpurListe.Items.Clear();
         foreach (var schritt in schritte)
         {
-            SpurListe.Items.Add(new ListBoxItem
+            var kuerzel = ProtokollKuerzel(ProtokollName(schritt));
+            var zeile = new Grid();
+            zeile.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(42) });
+            zeile.ColumnDefinitions.Add(new ColumnDefinition());
+            var marke = new Border
             {
-                Content = new TextBlock
+                Background = ProtokollPinsel(kuerzel),
+                CornerRadius = new CornerRadius(2),
+                Padding = new Thickness(2, 1, 2, 1),
+                Margin = new Thickness(0, 1, 6, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock
                 {
-                    Text = schritt.Reihenfolge + "  " + schritt.GeraetName + ": " + schritt.Text,
-                    TextWrapping = TextWrapping.Wrap,
-                    Foreground = schritt.Verworfen ? (Brush)FindResource("Fehler") : (Brush)FindResource("Text")
-                },
-                Tag = schritt
-            });
+                    Text = kuerzel,
+                    FontSize = 9,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = (Brush)FindResource("Tinte"),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    TextAlignment = TextAlignment.Center
+                }
+            };
+            var beschriftung = new TextBlock
+            {
+                Text = schritt.Reihenfolge + "  " + schritt.GeraetName + ": " + schritt.Text,
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = schritt.Verworfen ? (Brush)FindResource("Fehler") : (Brush)FindResource("Text")
+            };
+            Grid.SetColumn(beschriftung, 1);
+            zeile.Children.Add(marke);
+            zeile.Children.Add(beschriftung);
+            SpurListe.Items.Add(new ListBoxItem { Content = zeile, Tag = schritt });
         }
     }
 
@@ -1741,6 +1949,8 @@ public partial class MainWindow : Window
     void ZeigePingErgebnis(PingErgebnis ergebnis)
     {
         var geraete = string.Join(", ", ergebnis.Schritte.Select(s => s.GeraetName).Distinct());
+        ErgebnisText.FontWeight = FontWeights.SemiBold;
+        ErgebnisText.Foreground = (Brush)FindResource(ergebnis.Erfolgreich ? "Ok" : "Fehler");
         ErgebnisText.Text = (ergebnis.Erfolgreich ? "Verbindung erfolgreich" : "Verbindung fehlgeschlagen")
             + Environment.NewLine + "Gesendet " + ergebnis.Gesendet + ", empfangen " + ergebnis.Empfangen
             + ", Verlust " + ergebnis.VerlustProzent + " %, Simulationszeit " + ergebnis.LaufzeitMs + " ms."
@@ -1888,7 +2098,7 @@ public partial class MainWindow : Window
     bool DarfErsetzen()
     {
         if (selbsttest || bildlauf || !geaendert) return true;
-        return NetLabDialog.Show(this, "Das aktuelle Projekt wird ersetzt. Die automatische Sicherung bleibt erhalten.", "NetLab", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+        return NetLabDialog.Show(this, "Das aktuelle Projekt wird ersetzt. Die automatische Sicherung bleibt erhalten.", "Projekt ersetzen", MessageBoxButton.YesNo, MessageBoxImage.Question, "Projekt ersetzen", "Abbrechen") == MessageBoxResult.Yes;
     }
 
     void SpeichernDialog(bool immerFragen)
@@ -1928,7 +2138,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            NetLabDialog.Show(this, ex.Message, "NetLab");
+            NetLabDialog.Show(this, ex.Message, "Projekt", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -2001,7 +2211,7 @@ public partial class MainWindow : Window
         }
         foreach (var geraet in projekt.Geraete)
         {
-            text.AppendLine($"<rect x=\"{geraet.X}\" y=\"{geraet.Y}\" width=\"{KartenBreite}\" height=\"{KartenHoehe}\" rx=\"10\" fill=\"#132431\" stroke=\"#1E3A4C\"/>");
+            text.AppendLine($"<rect x=\"{geraet.X}\" y=\"{geraet.Y}\" width=\"{KartenBreite}\" height=\"{KartenHoehe}\" rx=\"2\" fill=\"#121922\" stroke=\"#2A3A4A\"/>");
             text.AppendLine($"<text x=\"{geraet.X + 12}\" y=\"{geraet.Y + 32}\" fill=\"#E8F1F7\" font-family=\"Segoe UI\" font-size=\"16\">{Xml(geraet.Name)}</text>");
             text.AppendLine($"<text x=\"{geraet.X + 12}\" y=\"{geraet.Y + 52}\" fill=\"#8A9DAF\" font-family=\"Segoe UI\" font-size=\"12\">{Xml(Untertitel(geraet))}</text>");
         }
@@ -2075,6 +2285,26 @@ public partial class MainWindow : Window
         if (name == "projekte") BaueProjekte();
         if (name == "wissen") BaueWissen();
         if (name == "erfolge") BaueErfolge();
+        SyncNetz();
+    }
+
+    void FensterZustand()
+    {
+        var mini = WindowState == WindowState.Minimized;
+        if (mini && !warMinimiert && spielt) spielTimer.Stop();
+        else if (!mini && warMinimiert && spielt) spielTimer.Start();
+        warMinimiert = mini;
+        SyncNetz();
+    }
+
+    void SyncNetz()
+    {
+        var lauf = wellenAn && WindowState != WindowState.Minimized && !selbsttest;
+        NetzTitel.Aktiv = lauf;
+        NetzLinks.Aktiv = lauf && bereich == "werkstatt";
+        NetzRechts.Aktiv = lauf && bereich == "werkstatt";
+        NetzSeiten.Aktiv = lauf && bereich != "werkstatt";
+        NetzHintergrund.SetzeLauf(lauf);
     }
 
     void LinksKlappen_Click(object sender, RoutedEventArgs e)

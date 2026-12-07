@@ -28,7 +28,7 @@ public static class Terminal
 
     public static string Hilfe() =>
         """
-        Befehle in Version 0.2.0, alle nur in der Simulation:
+        Befehle dieser Version, alle nur in der Simulation:
           ping <IPv4>        ping6 <IPv6>
           tracert <IPv4>     traceroute <IPv4>
           ipconfig           ipconfig /all

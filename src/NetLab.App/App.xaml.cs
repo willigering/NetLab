@@ -1,6 +1,5 @@
 using System.IO;
 using System.Windows;
-using System.Windows.Threading;
 
 namespace NetLab;
 
@@ -12,8 +11,10 @@ public partial class App : Application
         {
             Schreibe(e.Exception);
             e.Handled = true;
-            MessageBox.Show(e.Exception.Message, "NetLab");
-            if (Environment.GetEnvironmentVariable("NETLAB_SELBSTTEST") == "1")
+            try { NetLabDialog.Show(null, e.Exception.Message, "NetLab", MessageBoxButton.OK, MessageBoxImage.Error); }
+            catch { /* Der Fehler steht bereits in netlab-fehler.txt. */ }
+            if (Environment.GetEnvironmentVariable("NETLAB_SELBSTTEST") == "1"
+                || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("NETLAB_BILD")))
                 Shutdown(1);
         };
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Schreibe(e.ExceptionObject as Exception);
@@ -30,4 +31,5 @@ public partial class App : Application
             // Die ursprüngliche Ausnahme bleibt maßgeblich.
         }
     }
+
 }
