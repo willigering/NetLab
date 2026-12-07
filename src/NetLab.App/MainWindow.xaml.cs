@@ -306,12 +306,14 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "Die Sicherung konnte nicht geschrieben werden: " + ex.Message, "NetLab");
+            NetLabDialog.Show(this, "Die Sicherung konnte nicht geschrieben werden: " + ex.Message, "NetLab");
         }
     }
 
     void SetzeProjekt(Projekt neu, string? pfad, bool sichern)
     {
+        AktiveAufgabePanel.Visibility = Visibility.Collapsed;
+        AktiveAufgabeInhalt.Children.Clear();
         historieSperre = true;
         projekt = neu;
         dateiPfad = pfad;
@@ -1886,7 +1888,7 @@ public partial class MainWindow : Window
     bool DarfErsetzen()
     {
         if (selbsttest || bildlauf || !geaendert) return true;
-        return MessageBox.Show(this, "Das aktuelle Projekt wird ersetzt. Die automatische Sicherung bleibt erhalten.", "NetLab", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+        return NetLabDialog.Show(this, "Das aktuelle Projekt wird ersetzt. Die automatische Sicherung bleibt erhalten.", "NetLab", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
     }
 
     void SpeichernDialog(bool immerFragen)
@@ -1926,7 +1928,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "NetLab");
+            NetLabDialog.Show(this, ex.Message, "NetLab");
         }
     }
 
