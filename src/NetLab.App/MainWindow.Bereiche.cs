@@ -139,6 +139,7 @@ public partial class MainWindow
             var karte = Karte(AufgabenHost);
             karte.Children.Add(new TextBlock { Text = szenario.Titel, FontWeight = FontWeights.SemiBold });
             karte.Children.Add(Fliesstext(szenario.Auftrag));
+            SzenarioAusgabeAnhaengen(karte);
             var hinweis = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Gedimmt"), Visibility = Visibility.Collapsed, Margin = new Thickness(0, 6, 0, 0) };
             var zeile = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
             var laden = Aktion("In die Werkstatt", (_, _) =>
@@ -168,12 +169,26 @@ public partial class MainWindow
         BaueSubnetting(subnetting);
     }
 
+    const string SzenarioErfolg = "Bestanden. Die geforderte Erreichbarkeit stimmt.";
+
+    void SzenarioAusgabeAnhaengen(StackPanel ziel)
+    {
+        ziel.Children.Add(Beschriftung("Deine Ausgabe sollte wie folgt aussehen:"));
+        ziel.Children.Add(new Border
+        {
+            BorderBrush = (Brush)FindResource("Gedimmt"), BorderThickness = new Thickness(1),
+            Padding = new Thickness(10), Margin = new Thickness(0, 4, 0, 8),
+            Child = new TextBlock { Text = SzenarioErfolg, TextWrapping = TextWrapping.Wrap },
+        });
+        ziel.Children.Add(Info("Dies ist die erwartete Rückmeldung beim Auswerten. Dafür muss die im Auftrag beschriebene Verbindung funktionieren; die Anordnung der Geräte ist frei."));
+    }
+
     void WerteSzenario(Szenario dieses, TextBlock ergebnis)
     {
                 var mangel = dieses.Pruefen(projekt);
                 if (mangel == null)
                 {
-                    ergebnis.Text = "Bestanden. Die geforderte Erreichbarkeit stimmt.";
+                    ergebnis.Text = SzenarioErfolg;
                     ergebnis.FontWeight = FontWeights.SemiBold;
                     ergebnis.Foreground = (Brush)FindResource("Ok");
                     if (freigeschalteteErfolge.Add("aufgabe-" + dieses.Id))
@@ -200,6 +215,7 @@ public partial class MainWindow
         AktiveAufgabePanel.Visibility = Visibility.Visible;
         AktiveAufgabePanel.IsExpanded = true;
         AktiveAufgabeInhalt.Children.Clear();
+        SzenarioAusgabeAnhaengen(AktiveAufgabeInhalt);
         var zeile = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
         var ergebnis = Fliesstext("");
         var auftrag = Aktion("Auftrag lesen", (_, _) => OeffneDialog(dieses.Titel, Fliesstext(dieses.Auftrag)));
