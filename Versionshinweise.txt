@@ -1,3 +1,8 @@
+NetLab 0.3.2
+
+- Aufgaben zeigen vor dem Prüfen: „Deine Ausgabe sollte wie folgt aussehen:“ mit dem geforderten Ergebnis.
+- Eingaben und Ausgabe sind getrennt; Zeilenumbrüche bleiben sichtbar.
+
 NetLab 0.3.1
 
 - Lernpfad und Aufgaben sind mittig angeordnet. Lernstufen sind gruppiert, Antworten und Rückmeldung bleiben nach der Auswertung sichtbar.
