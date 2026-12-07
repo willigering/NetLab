@@ -213,6 +213,13 @@ public partial class MainWindow
             SetzeProjekt(dieses.Anfang(), null, true);
             ZeigeAktiveAufgabe(dieses);
         };
+        if (dieses.Id == "s4")
+        {
+            var prioritaet = new ComboBox { Margin = new Thickness(0, 4, 0, 6), ItemsSource = new[] { "niedrig", "mittel", "hoch", "kritisch" }, SelectedIndex = 1 };
+            AktiveAufgabeInhalt.Children.Add(Beschriftung("Deine Priorität"));
+            AktiveAufgabeInhalt.Children.Add(prioritaet);
+            pruefen.Click += (_, _) => ergebnis.Text += Environment.NewLine + (prioritaet.SelectedIndex == 2 ? "Die Beispielpriorität ist ebenfalls hoch." : "Die Beispielpriorität für einen stehenden Arbeitsplatz ist hoch. Deine Wahl ändert die technische Bewertung nicht.");
+        }
         zeile.Children.Add(tipp);
         zeile.Children.Add(reset);
         zeile.Children.Add(pruefen);
