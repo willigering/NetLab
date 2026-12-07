@@ -14,6 +14,8 @@ namespace NetLab;
 
 public partial class MainWindow
 {
+    Szenario? aktiveAufgabe;
+    DispatcherTimer? pruefungsTimer;
     string? offeneLektion = "l1";
     string? aufgabeIp;
     int aufgabePraefix;
@@ -33,30 +35,40 @@ public partial class MainWindow
     void BaueLernpfad()
     {
         LernpfadHost.Children.Clear();
-        var gesamt = Lernen.Lektionen.Count;
-        var erledigt = Lernen.Lektionen.Count(l => geloesteLektionen.Contains(l.Id));
-        LernpfadHost.Children.Add(Ueberschrift("Lernpfad"));
-        LernpfadHost.Children.Add(Info(erledigt + " von " + gesamt + " Lektionen erledigt. Eine Lektion zählt, wenn beide Fragen stimmen."));
-        var fortschritt = new ProgressBar { Minimum = 0, Maximum = gesamt, Value = erledigt, Height = 8, Margin = new Thickness(0, 8, 0, 14) };
-        LernpfadHost.Children.Add(fortschritt);
-        string? stufe = null;
-        foreach (var lektion in Lernen.Lektionen)
+        var fortschrittText = Info("");
+        var fortschritt = new ProgressBar { Height = 8, Margin = new Thickness(0, 8, 0, 14) };
+        void AktualisiereFortschritt()
         {
-            if (stufe != lektion.StufeName)
+            var gesamt = Lernen.Lektionen.Count;
+            var erledigt = Lernen.Lektionen.Count(l => geloesteLektionen.Contains(l.Id));
+            fortschrittText.Text = $"{erledigt} von {gesamt} Lektionen erledigt. Eine Lektion zählt, wenn beide Fragen stimmen.";
+            fortschritt.Maximum = gesamt;
+            fortschritt.Value = erledigt;
+        }
+
+        LernpfadHost.Children.Add(Ueberschrift("Lernpfad"));
+        LernpfadHost.Children.Add(fortschrittText);
+        LernpfadHost.Children.Add(fortschritt);
+        AktualisiereFortschritt();
+        int? stufe = null;
+        foreach (var lektion in Lernen.Lektionen.OrderBy(l => l.Stufe))
+        {
+            if (stufe != lektion.Stufe)
             {
-                stufe = lektion.StufeName;
+                stufe = lektion.Stufe;
                 LernpfadHost.Children.Add(Beschriftung("Stufe " + lektion.Stufe + " · " + lektion.StufeName));
             }
             var offen = lektion.Id == offeneLektion;
             var knopf = new Button
             {
-                Content = (geloesteLektionen.Contains(lektion.Id) ? "Erledigt  " : "Offen    ") + lektion.Titel,
+                Content = LektionsTitel(lektion),
                 HorizontalContentAlignment = HorizontalAlignment.Left,
                 Style = (Style)FindResource("AktionsKnopf"),
-                Margin = new Thickness(0, 4, 0, 0)
+                Margin = new Thickness(0, 4, 0, 0),
+                MinHeight = 36
             };
             var id = lektion.Id;
-            knopf.Click += (_, _) => { offeneLektion = id; BaueLernpfad(); };
+            knopf.Click += (_, _) => { offeneLektion = offeneLektion == id ? null : id; BaueLernpfad(); };
             LernpfadHost.Children.Add(knopf);
             if (!offen) continue;
             var karte = Karte(LernpfadHost);
@@ -65,25 +77,35 @@ public partial class MainWindow
             for (var i = 0; i < lektion.Quiz.Count; i++)
             {
                 var frage = lektion.Quiz[i];
-                karte.Children.Add(Beschriftung("Frage " + (i + 1)));
-                karte.Children.Add(Fliesstext(frage.Frage));
+                var frageKarte = Karte(karte);
+                frageKarte.Children.Add(Beschriftung("Frage " + (i + 1)));
+                frageKarte.Children.Add(Fliesstext(frage.Frage));
                 var gruppe = new List<RadioButton>();
                 for (var o = 0; o < frage.Optionen.Count; o++)
                 {
-                    var wahl = new RadioButton { Content = frage.Optionen[o], GroupName = lektion.Id + "-" + i };
+                    var wahl = new RadioButton { Content = Fliesstext(frage.Optionen[o]), GroupName = lektion.Id + "-" + i };
                     gruppe.Add(wahl);
-                    karte.Children.Add(wahl);
+                    frageKarte.Children.Add(wahl);
                 }
                 gruppen.Add(gruppe);
             }
             var auswertung = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
             var pruefen = new Button { Content = "Auswerten", Style = (Style)FindResource("AktionsKnopf"), HorizontalAlignment = HorizontalAlignment.Left };
             var diese = lektion;
-            pruefen.Click += (_, _) => WerteLektion(diese, gruppen, auswertung);
+            pruefen.Margin = new Thickness(0, 12, 0, 0);
+            pruefen.Click += (_, _) =>
+            {
+                WerteLektion(diese, gruppen, auswertung);
+                knopf.Content = LektionsTitel(diese);
+                AktualisiereFortschritt();
+            };
             karte.Children.Add(pruefen);
             karte.Children.Add(auswertung);
         }
     }
+
+    string LektionsTitel(Lektion lektion) =>
+        (geloesteLektionen.Contains(lektion.Id) ? "Erledigt · " : "Offen · ") + lektion.Titel;
 
     void WerteLektion(Lektion lektion, List<List<RadioButton>> gruppen, StackPanel auswertung)
     {
@@ -104,14 +126,12 @@ public partial class MainWindow
                 SchalteErfolg("grundlagen", "Grundlagen abgeschlossen");
             SpeichereFortschritt();
             auswertung.Children.Add(Fliesstext("Die Lektion ist erledigt."));
-            BaueLernpfad();
         }
         else auswertung.Children.Add(Fliesstext(treffer + " von " + lektion.Quiz.Count + " richtig."));
     }
 
     void BaueAufgaben()
     {
-        AufgabenHost.Children.Clear();
         AufgabenHost.Children.Add(Ueberschrift("Aufgaben"));
         AufgabenHost.Children.Add(Info("Die Prüfung akzeptiert jede fachlich passende Topologie. Eine feste Geräteanordnung ist nicht verlangt."));
         foreach (var szenario in Szenarien.Alle)
@@ -120,53 +140,32 @@ public partial class MainWindow
             karte.Children.Add(new TextBlock { Text = szenario.Titel, FontWeight = FontWeights.SemiBold });
             karte.Children.Add(Fliesstext(szenario.Auftrag));
             var hinweis = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Gedimmt"), Visibility = Visibility.Collapsed, Margin = new Thickness(0, 6, 0, 0) };
-            var zeile = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-            var laden = new Button { Content = "In die Werkstatt", Style = (Style)FindResource("AktionsKnopf") };
-            var pruefen = new Button { Content = "Prüfen", Style = (Style)FindResource("AktionsKnopf") };
-            var tipp = new Button { Content = "Hinweis", Style = (Style)FindResource("AktionsKnopf") };
-            var ergebnis = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
-            var dieses = szenario;
-            laden.Click += (_, _) =>
+            var zeile = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+            var laden = Aktion("In die Werkstatt", (_, _) =>
             {
-                if (!DarfErsetzen()) return;
-                SetzeProjekt(dieses.Anfang(), null, true);
-                ZeigeAktiveAufgabe(dieses);
+                if (aktiveAufgabe != szenario)
+                {
+                    if (!DarfErsetzen()) return;
+                    SetzeProjekt(szenario.Anfang(), null, true);
+                    ZeigeAktiveAufgabe(szenario);
+                    Status(szenario.Titel + " geladen.");
+                }
                 ZeigeBereich("werkstatt");
-                Status(dieses.Titel + " geladen.");
-            };
-            tipp.Click += (_, _) =>
+            });
+            var tipp = Aktion("Hinweis", (_, _) =>
             {
-                hinweis.Text = dieses.Hinweis;
-                hinweis.Visibility = Visibility.Visible;
-            };
-            pruefen.Click += (_, _) =>
-            {
-                WerteSzenario(dieses, ergebnis);
-            };
+                hinweis.Text = szenario.Hinweis;
+                hinweis.Visibility = hinweis.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            });
             zeile.Children.Add(laden);
-            zeile.Children.Add(pruefen);
             zeile.Children.Add(tipp);
             karte.Children.Add(zeile);
             karte.Children.Add(hinweis);
-            if (dieses.Id == "s4")
-            {
-                var prioritaet = new ComboBox { Margin = new Thickness(0, 8, 0, 0) };
-                foreach (var stufe in new[] { "niedrig", "mittel", "hoch", "kritisch" }) prioritaet.Items.Add(stufe);
-                prioritaet.SelectedIndex = 1;
-                karte.Children.Add(Beschriftung("Deine Priorität"));
-                karte.Children.Add(prioritaet);
-                pruefen.Click += (_, _) =>
-                {
-                    var gewaehlt = prioritaet.SelectedItem as string ?? "";
-                    ergebnis.Text += Environment.NewLine + (gewaehlt == "hoch"
-                        ? "Die Beispielpriorität ist ebenfalls hoch. Sie ist nicht die Note."
-                        : "Die Beispielpriorität für einen stehenden Arbeitsplatz ist hoch. Deine Wahl „" + gewaehlt + "“ ändert die technische Bewertung nicht.");
-                };
-            }
-            karte.Children.Add(ergebnis);
         }
         BauePruefung(AufgabenHost);
-        BaueSubnetting(AufgabenHost);
+        var subnetting = new StackPanel();
+        AufgabenHost.Children.Add(subnetting);
+        BaueSubnetting(subnetting);
     }
 
     void WerteSzenario(Szenario dieses, TextBlock ergebnis)
@@ -196,18 +195,17 @@ public partial class MainWindow
 
     void ZeigeAktiveAufgabe(Szenario dieses)
     {
+        aktiveAufgabe = dieses;
         AktiveAufgabeTitel.Text = "Aufgabe · " + dieses.Titel;
         AktiveAufgabePanel.Visibility = Visibility.Visible;
         AktiveAufgabePanel.IsExpanded = true;
         AktiveAufgabeInhalt.Children.Clear();
-        AktiveAufgabeInhalt.Children.Add(Fliesstext(dieses.Auftrag));
         var zeile = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
         var ergebnis = Fliesstext("");
-        var hinweis = Fliesstext("");
-        var tipp = new Button { Content = "Hinweis", Style = (Style)FindResource("AktionsKnopf") };
+        var auftrag = Aktion("Auftrag lesen", (_, _) => OeffneDialog(dieses.Titel, Fliesstext(dieses.Auftrag)));
+        var tipp = Aktion("Hinweis", (_, _) => OeffneDialog("Hinweis · " + dieses.Titel, Fliesstext(dieses.Hinweis)));
         var pruefen = new Button { Content = "Aufgabe auswerten", Style = (Style)FindResource("AktionsKnopf") };
         var reset = new Button { Content = "Neu starten", Style = (Style)FindResource("AktionsKnopf") };
-        tipp.Click += (_, _) => hinweis.Text = hinweis.Text.Length == 0 ? dieses.Hinweis : "";
         pruefen.Click += (_, _) => WerteSzenario(dieses, ergebnis);
         reset.Click += (_, _) =>
         {
@@ -222,11 +220,11 @@ public partial class MainWindow
             AktiveAufgabeInhalt.Children.Add(prioritaet);
             pruefen.Click += (_, _) => ergebnis.Text += Environment.NewLine + (prioritaet.SelectedIndex == 2 ? "Die Beispielpriorität ist ebenfalls hoch." : "Die Beispielpriorität für einen stehenden Arbeitsplatz ist hoch. Deine Wahl ändert die technische Bewertung nicht.");
         }
+        zeile.Children.Add(auftrag);
         zeile.Children.Add(tipp);
         zeile.Children.Add(reset);
         zeile.Children.Add(pruefen);
         AktiveAufgabeInhalt.Children.Add(zeile);
-        AktiveAufgabeInhalt.Children.Add(hinweis);
         AktiveAufgabeInhalt.Children.Add(ergebnis);
     }
 
@@ -245,14 +243,22 @@ public partial class MainWindow
             var wahl = new int[fragen.Count];
             Array.Fill(wahl, -1);
             var ende = DateTime.Now.AddMinutes(90);
-            var uhr = new TextBlock { Margin = new Thickness(0, 8, 0, 0) };
+            var uhr = Fliesstext("Restzeit 90:00");
             var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            pruefungsTimer = timer;
+            var antworten = new StackPanel();
+            var abgeben = new Button { Content = "Abgeben", Style = (Style)FindResource("AktionsKnopf"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
             var bewertet = false;
             void Werte()
             {
                 if (bewertet) return;
                 bewertet = true;
                 timer.Stop();
+                pruefungsTimer = null;
+                antworten.IsEnabled = false;
+                abgeben.IsEnabled = false;
+                start.Content = "Neue Prüfung beginnen";
+                start.IsEnabled = true;
                 var punkte = 0;
                 for (var i = 0; i < fragen.Count; i++)
                     if (Lernen.AntwortRichtig(fragen[i], wahl[i])) punkte += 10;
@@ -266,21 +272,22 @@ public partial class MainWindow
             };
             timer.Start();
             inhalt.Children.Add(uhr);
+            inhalt.Children.Add(antworten);
             for (var i = 0; i < fragen.Count; i++)
             {
                 var frage = fragen[i];
                 var index = i;
-                inhalt.Children.Add(new TextBlock { Text = (i + 1) + ". " + frage.Frage, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 2) });
+                var frageKarte = Karte(antworten);
+                frageKarte.Children.Add(Fliesstext((i + 1) + ". " + frage.Frage));
                 for (var option = 0; option < frage.Optionen.Count; option++)
                 {
                     var nummer = option;
-                    var radio = new RadioButton { Content = frage.Optionen[option], GroupName = "pruefung" + index };
+                    var radio = new RadioButton { Content = Fliesstext(frage.Optionen[option]), GroupName = "pruefung" + index };
                     radio.Checked += (_, _) => wahl[index] = nummer;
-                    inhalt.Children.Add(radio);
+                    frageKarte.Children.Add(radio);
                 }
             }
-            var abgeben = new Button { Content = "Abgeben", Style = (Style)FindResource("AktionsKnopf"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
-            abgeben.Click += (_, _) => { abgeben.IsEnabled = false; Werte(); };
+            abgeben.Click += (_, _) => Werte();
             inhalt.Children.Add(abgeben);
         };
         karte.Children.Add(start);
@@ -289,6 +296,7 @@ public partial class MainWindow
 
     void BaueSubnetting(StackPanel ziel)
     {
+        ziel.Children.Clear();
         ziel.Children.Add(Ueberschrift("Subnetting"));
         ziel.Children.Add(Info("Trag Maske, Wildcard, Netz, Broadcast, ersten und letzten Host und die Hostanzahl selbst ein. Bei /31 und /32 bleibt der Broadcast leer."));
         if (aufgabeIp == null) NeueSubnetzaufgabe();
@@ -366,7 +374,7 @@ public partial class MainWindow
             auswertung.Children.Add(Fliesstext(rechnung.Rechenweg));
             Bitzeile(bits, aufgabePraefix);
         };
-        neu.Click += (_, _) => { letzteRechnung = null; NeueSubnetzaufgabe(); BaueAufgaben(); };
+        neu.Click += (_, _) => { letzteRechnung = null; NeueSubnetzaufgabe(); BaueSubnetting(ziel); };
         werkstatt.Click += (_, _) => { if (letzteRechnung != null) NetzInWerkstatt(letzteRechnung); };
         zeile.Children.Add(pruefen);
         zeile.Children.Add(neu);
@@ -392,7 +400,7 @@ public partial class MainWindow
         var vlsmPruefen = new Button { Content = "Auswerten", Style = (Style)FindResource("AktionsKnopf"), HorizontalAlignment = HorizontalAlignment.Left };
         var vlsmNeu = new Button { Content = "Neue VLSM-Aufgabe", Style = (Style)FindResource("AktionsKnopf"), HorizontalAlignment = HorizontalAlignment.Left };
         vlsmPruefen.Click += (_, _) => WerteVlsm(eingaben, vlsmText);
-        vlsmNeu.Click += (_, _) => { NeueVlsmAufgabe(); BaueAufgaben(); };
+        vlsmNeu.Click += (_, _) => { NeueVlsmAufgabe(); BaueSubnetting(ziel); };
         vlsmKarte.Children.Add(vlsmPruefen);
         vlsmKarte.Children.Add(vlsmNeu);
         vlsmKarte.Children.Add(vlsmText);

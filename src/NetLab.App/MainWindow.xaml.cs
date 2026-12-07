@@ -95,7 +95,7 @@ public partial class MainWindow : Window
         TerminalAusgabe.Text = "Befehle wirken nur in der Simulation. „hilfe“ listet Version " + Produkt.Version + ".\n";
         StateChanged += (_, _) => FensterZustand();
         Closing += (_, _) => BeimSchliessen();
-        Closed += (_, _) => { NetzHintergrund.SetzeLauf(false); spielTimer.Stop(); };
+        Closed += (_, _) => { NetzHintergrund.SetzeLauf(false); spielTimer.Stop(); pruefungsTimer?.Stop(); };
         PreviewKeyDown += VorschauTaste;
         Loaded += async (_, _) =>
         {
@@ -145,6 +145,52 @@ public partial class MainWindow : Window
         var pruef = Simulator.Ping(geladen, new Laufzustand(), geladen.Geraete.First(g => g.Name == "PC-01").Id, "192.168.20.10", 1);
         if (!pruef.Erfolgreich) return "Gespeichertes Projekt antwortet nicht: " + pruef.Detail;
         if (Lernen.Lektionen.Count != 12) return "Lektionen: " + Lernen.Lektionen.Count;
+        return PruefeLernansichten();
+    }
+
+    string PruefeLernansichten()
+    {
+        static IEnumerable<T> Elemente<T>(DependencyObject wurzel) where T : DependencyObject
+        {
+            foreach (var kind in LogicalTreeHelper.GetChildren(wurzel).OfType<DependencyObject>())
+            {
+                if (kind is T element) yield return element;
+                foreach (var tiefer in Elemente<T>(kind)) yield return tiefer;
+            }
+        }
+
+        static void Klicke(Button knopf) => knopf.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        ZeigeBereich("lernpfad");
+        var lektion = Lernen.Lektionen.Single(l => l.Id == offeneLektion);
+        var antworten = Elemente<RadioButton>(LernpfadHost).ToList();
+        for (var i = 0; i < lektion.Quiz.Count; i++)
+        {
+            var gruppe = antworten.Where(r => r.GroupName == lektion.Id + "-" + i).ToList();
+            gruppe[lektion.Quiz[i].Richtig].IsChecked = true;
+        }
+        Klicke(Elemente<Button>(LernpfadHost).Single(b => Equals(b.Content, "Auswerten")));
+        if (!antworten.Any(r => r.IsChecked == true && Elemente<RadioButton>(LernpfadHost).Contains(r)) ||
+            !Elemente<TextBlock>(LernpfadHost).Any(t => t.Text == "Die Lektion ist erledigt."))
+            return "Die Lernansicht hat die Antworten oder die Rückmeldung verworfen.";
+
+        ZeigeBereich("aufgaben");
+        Klicke(Elemente<Button>(AufgabenHost).Single(b => Equals(b.Content, "Prüfung beginnen")));
+        var antwort = Elemente<RadioButton>(AufgabenHost).First();
+        antwort.IsChecked = true;
+        ZeigeBereich("werkstatt");
+        ZeigeBereich("aufgaben");
+        if (pruefungsTimer?.IsEnabled != true || antwort.IsChecked != true || !Elemente<RadioButton>(AufgabenHost).Contains(antwort))
+            return "Die Übungsprüfung wurde beim Tabwechsel verworfen.";
+        Klicke(Elemente<Button>(AufgabenHost).Single(b => Equals(b.Content, "Abgeben")));
+        if (pruefungsTimer != null || antwort.IsEnabled)
+            return "Die abgegebene Übungsprüfung blieb aktiv.";
+
+        if (Elemente<Button>(AufgabenHost).Any(b => Equals(b.Content, "Prüfen")))
+            return "Eine Aufgabe lässt sich außerhalb der Werkstatt prüfen.";
+        Klicke(Elemente<Button>(AufgabenHost).First(b => Equals(b.Content, "In die Werkstatt")));
+        if (aktiveAufgabe != Szenarien.Alle[0] || AktiveAufgabePanel.Visibility != Visibility.Visible)
+            return "Die geladene Aufgabe ist in der Werkstatt nicht erreichbar.";
         return "ok";
     }
 
@@ -332,6 +378,7 @@ public partial class MainWindow : Window
 
     void SetzeProjekt(Projekt neu, string? pfad, bool sichern)
     {
+        aktiveAufgabe = null;
         AktiveAufgabePanel.Visibility = Visibility.Collapsed;
         AktiveAufgabeInhalt.Children.Clear();
         historieSperre = true;
@@ -513,64 +560,78 @@ public partial class MainWindow : Window
     FrameworkElement BaueKarte(Geraet geraet)
     {
         var gewaehlt = auswahl.Contains(geraet.Id);
-        var rahmen = new Border
+        var symbol = new Canvas
         {
             Width = KartenBreite,
             Height = KartenHoehe,
-            Background = (Brush)FindResource("Karte"),
-            BorderBrush = gewaehlt ? (Brush)FindResource("Akzent") : (Brush)FindResource("Linie"),
-            BorderThickness = new Thickness(gewaehlt ? 2 : 1),
-            CornerRadius = new CornerRadius(2),
+            Background = Brushes.Transparent,
             Cursor = Cursors.SizeAll,
             ToolTip = geraet.Name + " · " + LampeText(GeraetLampe(geraet))
         };
-        var raster = new Grid { Margin = new Thickness(8, 5, 8, 4) };
-        raster.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        raster.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        raster.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
-        raster.ColumnDefinitions.Add(new ColumnDefinition());
-        var icon = GeraeteIcon(geraet.Art);
-        icon.VerticalAlignment = VerticalAlignment.Center;
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 12, 0) };
-        text.Children.Add(new TextBlock { Text = geraet.Name, FontWeight = FontWeights.SemiBold, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis });
-        text.Children.Add(new TextBlock { Text = Untertitel(geraet), Foreground = (Brush)FindResource("Gedimmt"), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis });
-        Grid.SetColumn(text, 1);
-        var leds = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0) };
-        Grid.SetRow(leds, 1);
-        Grid.SetColumnSpan(leds, 2);
-        foreach (var port in geraet.Schnittstellen)
+        var icon = GeraeteIcon(geraet.Art, geraetFarbe: gewaehlt ? (Brush)FindResource("Akzent") : null, faktor: 1.5);
+        var mitte = KartenBreite / 2;
+        if (gewaehlt || verbindenVon?.Id == geraet.Id)
         {
-            var lampe = PortLampe(geraet, port);
-            leds.Children.Add(new Rectangle
+            var markierung = new Ellipse
             {
-                Width = 8,
-                Height = 4,
-                Margin = new Thickness(0, 0, 3, 0),
-                Fill = LampePinsel(lampe),
+                Width = 52,
+                Height = 48,
+                Stroke = (Brush)FindResource("Akzent"),
+                Fill = (Brush)FindResource("Auswahl"),
                 IsHitTestVisible = false
-            });
+            };
+            Canvas.SetLeft(markierung, mitte - markierung.Width / 2);
+            Canvas.SetTop(markierung, KartenHoehe / 2 - markierung.Height / 2);
+            symbol.Children.Add(markierung);
         }
-        var status = new Rectangle
+        Canvas.SetLeft(icon, mitte - icon.Width / 2);
+        Canvas.SetTop(icon, KartenHoehe / 2 - icon.Height / 2);
+        symbol.Children.Add(icon);
+
+        var status = new Ellipse { Width = 7, Height = 7, Fill = LampePinsel(GeraetLampe(geraet)), IsHitTestVisible = false };
+        Canvas.SetLeft(status, mitte + 21);
+        Canvas.SetTop(status, 15);
+        symbol.Children.Add(status);
+
+        var name = new TextBlock
         {
-            Width = 7,
-            Height = 7,
-            Fill = LampePinsel(GeraetLampe(geraet)),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, 6, 6, 0),
+            Text = geraet.Name,
+            Width = KartenBreite,
+            Foreground = gewaehlt ? (Brush)FindResource("Akzent") : (Brush)FindResource("Text"),
+            FontWeight = FontWeights.SemiBold,
+            TextAlignment = TextAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
             IsHitTestVisible = false
         };
-        var wurzel = new Grid();
-        raster.Children.Add(icon);
-        raster.Children.Add(text);
-        raster.Children.Add(leds);
-        wurzel.Children.Add(raster);
-        wurzel.Children.Add(status);
-        rahmen.Child = wurzel;
-        rahmen.MouseLeftButtonDown += (_, e) => KarteDown(geraet, e);
+        Canvas.SetTop(name, 51);
+        symbol.Children.Add(name);
+
+        var details = new StackPanel { IsHitTestVisible = false, Margin = new Thickness(0, 0, 0, 2) };
+        details.Children.Add(new TextBlock
+        {
+            Text = Untertitel(geraet),
+            Foreground = (Brush)FindResource("Gedimmt"),
+            FontSize = 11,
+            TextAlignment = TextAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        });
+        var leds = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        foreach (var port in geraet.Schnittstellen)
+        {
+            leds.Children.Add(new Rectangle
+            {
+                Width = 6,
+                Height = 3,
+                Margin = new Thickness(1, 3, 1, 0),
+                Fill = LampePinsel(PortLampe(geraet, port))
+            });
+        }
+        details.Children.Add(leds);
+        symbol.MouseLeftButtonDown += (_, e) => KarteDown(geraet, e);
 
         var box = new StackPanel { Width = KartenBreite };
-        box.Children.Add(rahmen);
+        box.Children.Add(symbol);
+        box.Children.Add(details);
         if (gewaehlt || verbindenAktiv)
         {
             var ports = new WrapPanel { Width = KartenBreite, Margin = new Thickness(0, 4, 0, 0) };
@@ -615,63 +676,31 @@ public partial class MainWindow : Window
         return adressen[0];
     }
 
-    static FrameworkElement GeraeteIcon(GeraeteArt art)
+    static (string Kontur, string Linien) SymbolPfade(GeraeteArt art) => art switch
     {
-        var strich = Hex("#8FE7EA");
-        var fuellung = Hex("#101820");
-        var kern = Hex("#00D9DF");
-        var flaeche = new Canvas { Width = 28, Height = 24, IsHitTestVisible = false };
-        if (art == GeraeteArt.Pc)
-        {
-            flaeche.Children.Add(Kasten(2, 1, 24, 14, strich, fuellung));
-            flaeche.Children.Add(Kasten(11, 15, 6, 3, strich, kern));
-            flaeche.Children.Add(Kasten(7, 18, 14, 2, strich, kern));
-        }
-        else if (art == GeraeteArt.Server)
-        {
-            flaeche.Children.Add(Kasten(3, 1, 22, 6, strich, fuellung));
-            flaeche.Children.Add(Kasten(3, 9, 22, 6, strich, fuellung));
-            flaeche.Children.Add(Kasten(3, 17, 22, 6, strich, fuellung));
-            flaeche.Children.Add(Kasten(6, 3, 3, 2, kern, kern));
-            flaeche.Children.Add(Kasten(6, 11, 3, 2, kern, kern));
-            flaeche.Children.Add(Kasten(6, 19, 3, 2, kern, kern));
-        }
-        else if (art == GeraeteArt.Switch)
-        {
-            flaeche.Children.Add(Kasten(1, 6, 26, 14, strich, fuellung));
-            for (var i = 0; i < 4; i++)
-                flaeche.Children.Add(Kasten(4 + i * 6, 10, 4, 6, kern, kern));
-        }
-        else if (art == GeraeteArt.Router)
-        {
-            flaeche.Children.Add(Kasten(1, 5, 26, 14, strich, fuellung));
-            flaeche.Children.Add(Kasten(5, 10, 5, 4, kern, kern));
-            flaeche.Children.Add(Kasten(12, 10, 5, 4, kern, kern));
-            flaeche.Children.Add(Kasten(19, 10, 4, 4, kern, kern));
-        }
-        else if (art == GeraeteArt.Firewall)
-        {
-            flaeche.Children.Add(Kasten(2, 2, 24, 20, strich, fuellung));
-            flaeche.Children.Add(Kasten(6, 6, 16, 2, kern, kern));
-            flaeche.Children.Add(Kasten(6, 11, 16, 2, kern, kern));
-            flaeche.Children.Add(Kasten(6, 16, 16, 2, kern, kern));
-        }
-        else
-        {
-            flaeche.Children.Add(Kasten(6, 8, 16, 12, strich, fuellung));
-            flaeche.Children.Add(Kasten(9, 1, 2, 7, kern, kern));
-            flaeche.Children.Add(Kasten(17, 1, 2, 7, kern, kern));
-            flaeche.Children.Add(Kasten(9, 12, 10, 2, kern, kern));
-        }
-        return flaeche;
-    }
+        GeraeteArt.Pc => ("M 2 3 H 26 V 17 H 2 Z", "M 14 17 V 22 M 8 22 H 20"),
+        GeraeteArt.Server => ("M 5 1 H 23 V 23 H 5 Z", "M 5 8 H 23 M 5 16 H 23 M 8 5 H 10 M 8 12 H 10 M 8 20 H 10"),
+        GeraeteArt.Switch => ("M 1 5 H 27 V 19 H 1 Z", "M 5 10 H 8 V 14 H 5 Z M 11 10 H 14 V 14 H 11 Z M 17 10 H 20 V 14 H 17 Z M 23 10 H 25 V 14 H 23 Z"),
+        GeraeteArt.Router => ("M 14 1 A 13 11 0 1 1 14 23 A 13 11 0 1 1 14 1 Z", "M 6 9 H 21 M 17 5 L 21 9 L 17 13 M 22 15 H 7 M 11 11 L 7 15 L 11 19"),
+        GeraeteArt.Firewall => ("M 14 1 L 25 5 V 12 C 25 17 20 21 14 23 C 8 21 3 17 3 12 V 5 Z", "M 8 8 H 20 M 8 12 H 20 M 10 16 H 18 M 12 8 V 12 M 16 12 V 16"),
+        _ => ("M 8 16 H 20 V 22 H 8 Z", "M 3 7 Q 14 -2 25 7 M 7 10 Q 14 5 21 10 M 11 13 Q 14 11 17 13")
+    };
 
-    static Rectangle Kasten(double x, double y, double b, double h, Brush strich, Brush fuellung)
+    static FrameworkElement GeraeteIcon(GeraeteArt art, Brush? geraetFarbe = null, double faktor = 1)
     {
-        var rect = new Rectangle { Width = b, Height = h, Stroke = strich, StrokeThickness = 1, Fill = fuellung };
-        Canvas.SetLeft(rect, x);
-        Canvas.SetTop(rect, y);
-        return rect;
+        var strich = geraetFarbe ?? Hex("#8FE7EA");
+        var (kontur, linien) = SymbolPfade(art);
+        var symbol = new Canvas { Width = 28, Height = 24 };
+        symbol.Children.Add(new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse(kontur), Stroke = strich, StrokeThickness = 1.3, Fill = Hex("#101820")
+        });
+        symbol.Children.Add(new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse(linien), Stroke = strich, StrokeThickness = 1.15,
+            StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round
+        });
+        return new Viewbox { Width = 28 * faktor, Height = 24 * faktor, Child = symbol, IsHitTestVisible = false };
     }
 
     void KarteDown(Geraet geraet, MouseButtonEventArgs e)
@@ -2207,13 +2236,16 @@ public partial class MainWindow : Window
                 KabelZustand.Initialisiert => "#F59E0B",
                 _ => "#8A9DAF"
             };
-            text.AppendLine($"<line x1=\"{a.X + KartenBreite / 2}\" y1=\"{a.Y + KartenHoehe / 2}\" x2=\"{b.X + KartenBreite / 2}\" y2=\"{b.Y + KartenHoehe / 2}\" stroke=\"{farbe}\" stroke-width=\"2\"/>");
+            text.AppendLine(FormattableString.Invariant($"""<line x1="{a.X + KartenBreite / 2}" y1="{a.Y + KartenHoehe / 2}" x2="{b.X + KartenBreite / 2}" y2="{b.Y + KartenHoehe / 2}" stroke="{farbe}" stroke-width="2"/>"""));
         }
         foreach (var geraet in projekt.Geraete)
         {
-            text.AppendLine($"<rect x=\"{geraet.X}\" y=\"{geraet.Y}\" width=\"{KartenBreite}\" height=\"{KartenHoehe}\" rx=\"2\" fill=\"#121922\" stroke=\"#2A3A4A\"/>");
-            text.AppendLine($"<text x=\"{geraet.X + 12}\" y=\"{geraet.Y + 32}\" fill=\"#E8F1F7\" font-family=\"Segoe UI\" font-size=\"16\">{Xml(geraet.Name)}</text>");
-            text.AppendLine($"<text x=\"{geraet.X + 12}\" y=\"{geraet.Y + 52}\" fill=\"#8A9DAF\" font-family=\"Segoe UI\" font-size=\"12\">{Xml(Untertitel(geraet))}</text>");
+            var (kontur, linien) = SymbolPfade(geraet.Art);
+            var x = geraet.X + KartenBreite / 2;
+            var y = geraet.Y + KartenHoehe / 2;
+            text.AppendLine(FormattableString.Invariant($"""<g transform="translate({x - 21} {y - 18}) scale(1.5)" stroke="#8FE7EA"><path d="{kontur}" fill="#101820" stroke-width="1.3"/><path d="{linien}" fill="none" stroke-width="1.15" stroke-linecap="round"/></g>"""));
+            text.AppendLine(FormattableString.Invariant($"""<text x="{x}" y="{geraet.Y + 64}" text-anchor="middle" fill="#E8F1F7" font-family="Segoe UI" font-size="13">{Xml(geraet.Name)}</text>"""));
+            text.AppendLine(FormattableString.Invariant($"""<text x="{x}" y="{geraet.Y + 80}" text-anchor="middle" fill="#8A9DAF" font-family="Segoe UI" font-size="11">{Xml(Untertitel(geraet))}</text>"""));
         }
         text.AppendLine("</svg>");
         return text.ToString();
@@ -2280,8 +2312,8 @@ public partial class MainWindow : Window
             knopf.Foreground = (Brush)FindResource(aktiv ? "Akzent" : "Gedimmt");
             knopf.Background = aktiv ? new SolidColorBrush(Color.FromArgb(36, 0, 217, 223)) : Brushes.Transparent;
         }
-        if (name == "lernpfad") BaueLernpfad();
-        if (name == "aufgaben") BaueAufgaben();
+        if (name == "lernpfad" && LernpfadHost.Children.Count == 0) BaueLernpfad();
+        if (name == "aufgaben" && AufgabenHost.Children.Count == 0) BaueAufgaben();
         if (name == "projekte") BaueProjekte();
         if (name == "wissen") BaueWissen();
         if (name == "erfolge") BaueErfolge();

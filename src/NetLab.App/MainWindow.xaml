@@ -120,9 +120,7 @@
               <Expander.Header>
                 <TextBlock x:Name="AktiveAufgabeTitel" FontWeight="SemiBold" Foreground="{StaticResource Akzent}" TextWrapping="Wrap"/>
               </Expander.Header>
-              <ScrollViewer MaxHeight="190" VerticalScrollBarVisibility="Auto">
-                <StackPanel x:Name="AktiveAufgabeInhalt"/>
-              </ScrollViewer>
+              <StackPanel x:Name="AktiveAufgabeInhalt"/>
             </Expander>
             <ScrollViewer x:Name="Scroller" Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="{StaticResource Werkstatt}">
               <local:RasterLeinwand x:Name="Welt" Width="2400" Height="1600" Background="{StaticResource Werkstatt}"
@@ -241,11 +239,11 @@
           </Grid>
         </Grid>
 
-        <ScrollViewer x:Name="BereichLernpfad" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="16" Background="Transparent">
-          <StackPanel x:Name="LernpfadHost" MaxWidth="920" HorizontalAlignment="Left"/>
+        <ScrollViewer x:Name="BereichLernpfad" HorizontalContentAlignment="Stretch" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="16" Background="Transparent">
+          <StackPanel x:Name="LernpfadHost" MaxWidth="920" HorizontalAlignment="Stretch"/>
         </ScrollViewer>
-        <ScrollViewer x:Name="BereichAufgaben" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="16" Background="Transparent">
-          <StackPanel x:Name="AufgabenHost" MaxWidth="920" HorizontalAlignment="Left"/>
+        <ScrollViewer x:Name="BereichAufgaben" HorizontalContentAlignment="Stretch" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="16" Background="Transparent">
+          <StackPanel x:Name="AufgabenHost" MaxWidth="920" HorizontalAlignment="Stretch"/>
         </ScrollViewer>
         <ScrollViewer x:Name="BereichProjekte" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="16" Background="Transparent">
           <StackPanel x:Name="ProjekteHost" MaxWidth="920" HorizontalAlignment="Left"/>

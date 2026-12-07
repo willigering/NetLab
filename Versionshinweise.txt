@@ -1,3 +1,9 @@
+NetLab 0.3.1
+
+- Lernpfad und Aufgaben sind mittig angeordnet. Lernstufen sind gruppiert, Antworten und Rückmeldung bleiben nach der Auswertung sichtbar.
+- Die Übungsprüfung läuft beim Wechsel zwischen den Bereichen weiter. Werkstattaufgaben werden zusammen mit dem zugehörigen Netz ausgewertet.
+- PCs, Server, Switches, Router, Firewalls und Access Points erscheinen in der Werkstatt und im SVG-Export als Netzwerksymbole.
+
 NetLab 0.3.0
 Entwickler: Willi Gering
 Gering Digital
