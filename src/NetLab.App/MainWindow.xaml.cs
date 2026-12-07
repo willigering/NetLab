@@ -144,7 +144,7 @@ public partial class MainWindow : Window
         var geladen = ProjektDatei.Laden(File.ReadAllText(pfad));
         var pruef = Simulator.Ping(geladen, new Laufzustand(), geladen.Geraete.First(g => g.Name == "PC-01").Id, "192.168.20.10", 1);
         if (!pruef.Erfolgreich) return "Gespeichertes Projekt antwortet nicht: " + pruef.Detail;
-        if (Lernen.Lektionen.Count != 12) return "Lektionen: " + Lernen.Lektionen.Count;
+        if (Lernen.Lektionen.Count != 20) return "Lektionen: " + Lernen.Lektionen.Count;
         return PruefeLernansichten();
     }
 
@@ -2339,8 +2339,26 @@ public partial class MainWindow : Window
         NetzHintergrund.SetzeLauf(lauf);
     }
 
+    void Fokus_Click(object sender, RoutedEventArgs e)
+    {
+        SpalteLinks.Width = new GridLength(0);
+        SpalteRechts.Width = new GridLength(0);
+        if (ZeileUnten.Height.Value < 280) ZeileUnten.Height = new GridLength(320);
+        SpeichereEinstellungen();
+        Status("Fokus: Geräte und Eigenschaften sind ausgeblendet.");
+    }
+
+    void StandardFenster_Click(object sender, RoutedEventArgs e)
+    {
+        SpalteLinks.Width = new GridLength(240);
+        SpalteRechts.Width = new GridLength(320);
+        ZeileUnten.Height = new GridLength(260);
+        SpeichereEinstellungen();
+        Status("Fensteranordnung zurückgesetzt.");
+    }
+
     void LinksKlappen_Click(object sender, RoutedEventArgs e)
-        => SpalteLinks.Width = new GridLength(SpalteLinks.Width.Value < 40 ? 232 : 0);
+        => SpalteLinks.Width = new GridLength(SpalteLinks.Width.Value < 40 ? 240 : 0);
 
     void RechtsKlappen_Click(object sender, RoutedEventArgs e)
         => SpalteRechts.Width = new GridLength(SpalteRechts.Width.Value < 40 ? 320 : 0);

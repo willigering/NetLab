@@ -302,7 +302,20 @@ public class SimulationsTests
     [Fact]
     public void LektionenHabenEineGueltigeLoesung()
     {
-        Assert.Equal(12, Lernen.Lektionen.Count);
+        Assert.Equal(20, Lernen.Lektionen.Count);
+        var pflicht = new[]
+        {
+            "Was ist das?", "Wie funktioniert es?", "Wann und warum?", "Welches Problem löst das?",
+            "So wendest du es an", "Vorteile und Nachteile", "Typische Anfängerfehler", "Alternativen", "Praxis"
+        };
+        foreach (var lektion in Lernen.Lektionen)
+        {
+            foreach (var abschnitt in pflicht)
+                Assert.Contains(abschnitt, lektion.Theorie);
+            Assert.Contains(Lernausgaben.Anfang, lektion.Theorie);
+            Assert.Contains(Lernausgaben.Ende, lektion.Theorie);
+        }
+        Assert.Equal(20, Lernen.Lektionen.Select(l => l.Id).Distinct().Count());
         foreach (var lektion in Lernen.Lektionen)
         {
             Assert.False(string.IsNullOrWhiteSpace(lektion.Theorie));
@@ -510,6 +523,56 @@ public class SimulationsTests
         Assert.Equal(1, projekt.Geraete.Single(g => g.Name == "SW").Port("Fa0/1")!.Vlan);
         var erg = Simulator.Ping(projekt, new Laufzustand(), projekt.Geraete.Single(g => g.Name == "PC-01").Id, "10.0.0.2", 1);
         Assert.True(erg.Erfolgreich, erg.Detail);
+    }
+
+    [Fact]
+    public void AufgabenHabenEineReferenzUndEineLoesung()
+    {
+        Assert.Equal(10, Szenarien.Alle.Count);
+        foreach (var szene in Szenarien.Alle)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(szene.Pruefen(szene.Anfang())));
+            var text = Szenarien.ErwarteterText(szene);
+            Assert.False(string.IsNullOrWhiteSpace(text));
+            Assert.DoesNotContain("Bestanden. Die geforderte", text);
+            Assert.Equal(text, Szenarien.ErwarteterText(szene));
+            var geloest = szene.Anfang();
+            switch (szene.Id)
+            {
+                case "s1":
+                    foreach (var kabel in geloest.Kabel) kabel.Zustand = KabelZustand.Aktiv;
+                    break;
+                case "s2":
+                case "s4":
+                    geloest.Geraete.Single(g => g.Name == "PC-01").Schnittstellen[0].Gateway = "192.168.10.1";
+                    break;
+                case "s3":
+                    geloest.Geraete.Single(g => g.Name == "PC-02").Schnittstellen[0].Ipv4 = "192.168.5.20";
+                    break;
+                case "s5":
+                    geloest.Geraete.Single(g => g.Art == GeraeteArt.Switch).Port("Fa0/1")!.Vlan = 10;
+                    geloest.Geraete.Single(g => g.Art == GeraeteArt.Switch).Port("Fa0/2")!.Vlan = 10;
+                    break;
+                case "s6":
+                    geloest.Geraete.Single(g => g.Art == GeraeteArt.Switch).Port("Fa0/1")!.Vlan = 10;
+                    Terminal.Ausfuehren(geloest, new Laufzustand(), geloest.Geraete.Single(g => g.Name == "PC-01").Id, "ipconfig /renew");
+                    break;
+                case "s7":
+                    geloest.Geraete.Single(g => g.Name == "SRV-01").DnsEintraege.Add(new DnsEintrag { Name = "www.labor", Adresse = "192.168.1.20" });
+                    break;
+                case "s8":
+                    geloest.Geraete.Single(g => g.Art == GeraeteArt.Router).NatAktiv = true;
+                    break;
+                case "s9":
+                    geloest.Geraete.Single(g => g.Name == "PC-01").Schnittstellen[0].Praefix = 24;
+                    break;
+                case "s10":
+                    geloest.Geraete.Single(g => g.Name == "Router-01").Routen.Add(new Route { Netz = "10.2.2.0", Praefix = 24, NaechsterHop = "10.1.2.2" });
+                    geloest.Geraete.Single(g => g.Name == "Router-02").Routen.Add(new Route { Netz = "10.1.1.0", Praefix = 24, NaechsterHop = "10.1.2.1" });
+                    break;
+            }
+            Assert.Null(szene.Pruefen(geloest));
+        }
     }
 
     static Projekt Netz()

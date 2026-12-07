@@ -72,7 +72,7 @@ public partial class MainWindow
             LernpfadHost.Children.Add(knopf);
             if (!offen) continue;
             var karte = Karte(LernpfadHost);
-            karte.Children.Add(Fliesstext(lektion.Theorie.Trim()));
+            TheorieEinfuegen(karte, lektion.Theorie);
             var gruppen = new List<List<RadioButton>>();
             for (var i = 0; i < lektion.Quiz.Count; i++)
             {
@@ -139,6 +139,7 @@ public partial class MainWindow
             var karte = Karte(AufgabenHost);
             karte.Children.Add(new TextBlock { Text = szenario.Titel, FontWeight = FontWeights.SemiBold });
             karte.Children.Add(Fliesstext(szenario.Auftrag));
+            SzenarioAusgabeAnhaengen(karte, szenario);
             var hinweis = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Gedimmt"), Visibility = Visibility.Collapsed, Margin = new Thickness(0, 6, 0, 0) };
             var zeile = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
             var laden = Aktion("In die Werkstatt", (_, _) =>
@@ -200,6 +201,7 @@ public partial class MainWindow
         AktiveAufgabePanel.Visibility = Visibility.Visible;
         AktiveAufgabePanel.IsExpanded = true;
         AktiveAufgabeInhalt.Children.Clear();
+        SzenarioAusgabeAnhaengen(AktiveAufgabeInhalt, dieses);
         var zeile = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
         var ergebnis = Fliesstext("");
         var auftrag = Aktion("Auftrag lesen", (_, _) => OeffneDialog(dieses.Titel, Fliesstext(dieses.Auftrag)));
@@ -921,6 +923,53 @@ public partial class MainWindow
     static TextBlock Ueberschrift(string text) => new() { Text = text, FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 6) };
 
     static TextBlock Fliesstext(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 4) };
+
+    void TheorieEinfuegen(Panel ziel, string theorie)
+    {
+        var rest = theorie ?? "";
+        while (rest.Length > 0)
+        {
+            var start = rest.IndexOf(Lernausgaben.Anfang, StringComparison.Ordinal);
+            if (start < 0)
+            {
+                ziel.Children.Add(Fliesstext(rest.Trim()));
+                return;
+            }
+            if (start > 0) ziel.Children.Add(Fliesstext(rest[..start].Trim()));
+            var von = start + Lernausgaben.Anfang.Length;
+            var ende = rest.IndexOf(Lernausgaben.Ende, von, StringComparison.Ordinal);
+            var inhalt = ende < 0 ? rest[von..] : rest[von..ende];
+            AusgabeKasten(ziel, inhalt.Trim());
+            rest = ende < 0 ? "" : rest[(ende + Lernausgaben.Ende.Length)..];
+        }
+    }
+
+    void SzenarioAusgabeAnhaengen(Panel ziel, Szenario szenario)
+    {
+        var text = Szenarien.ErwarteterText(szenario);
+        AusgabeKasten(ziel, text);
+        ziel.Children.Add(Info("Das ist eine Referenz aus der gelösten Beispielanordnung. Eine andere Topologie besteht ebenfalls, wenn die Prüfung ohne Mangel durchläuft. Simulationszeiten hängen von der Kabellänge ab."));
+    }
+
+    void AusgabeKasten(Panel ziel, string text)
+    {
+        ziel.Children.Add(Beschriftung("Deine Ausgabe sollte wie folgt aussehen:"));
+        ziel.Children.Add(new Border
+        {
+            BorderBrush = (Brush)FindResource("Linie"),
+            BorderThickness = new Thickness(1),
+            Background = (Brush)FindResource("Eingabe"),
+            Padding = new Thickness(10),
+            Margin = new Thickness(0, 4, 0, 8),
+            Child = new TextBlock
+            {
+                Text = string.IsNullOrWhiteSpace(text) ? "(keine Ausgabe)" : text,
+                TextWrapping = TextWrapping.Wrap,
+                FontFamily = new FontFamily("Cascadia Mono, Consolas"),
+                FontSize = 12
+            }
+        });
+    }
 }
 
 public sealed class Lage
