@@ -130,6 +130,7 @@ public partial class MainWindow
             {
                 if (!DarfErsetzen()) return;
                 SetzeProjekt(dieses.Anfang(), null, true);
+                ZeigeAktiveAufgabe(dieses);
                 ZeigeBereich("werkstatt");
                 Status(dieses.Titel + " geladen.");
             };
@@ -140,25 +141,7 @@ public partial class MainWindow
             };
             pruefen.Click += (_, _) =>
             {
-                var mangel = dieses.Pruefen(projekt);
-                if (mangel == null)
-                {
-                    ergebnis.Text = "Bestanden. Die geforderte Erreichbarkeit stimmt.";
-                    ergebnis.Foreground = (Brush)FindResource("Ok");
-                    if (freigeschalteteErfolge.Add("aufgabe-" + dieses.Id))
-                    {
-                        aufgabenErfolge++;
-                        SchalteErfolg("erste-aufgabe", "Erste behobene Aufgabe");
-                        if (new[] { "s1", "s2", "s3" }.All(id => freigeschalteteErfolge.Contains("aufgabe-" + id)))
-                            SchalteErfolg("drei-aufgaben", "Drei Aufgaben gelöst");
-                        SpeichereFortschritt();
-                    }
-                }
-                else
-                {
-                    ergebnis.Text = mangel;
-                    ergebnis.Foreground = (Brush)FindResource("Warn");
-                }
+                WerteSzenario(dieses, ergebnis);
             };
             zeile.Children.Add(laden);
             zeile.Children.Add(pruefen);
@@ -184,6 +167,67 @@ public partial class MainWindow
         }
         BauePruefung(AufgabenHost);
         BaueSubnetting(AufgabenHost);
+    }
+
+    void WerteSzenario(Szenario dieses, TextBlock ergebnis)
+    {
+                var mangel = dieses.Pruefen(projekt);
+                if (mangel == null)
+                {
+                    ergebnis.Text = "Bestanden. Die geforderte Erreichbarkeit stimmt.";
+                    ergebnis.FontWeight = FontWeights.SemiBold;
+                    ergebnis.Foreground = (Brush)FindResource("Ok");
+                    if (freigeschalteteErfolge.Add("aufgabe-" + dieses.Id))
+                    {
+                        aufgabenErfolge++;
+                        SchalteErfolg("erste-aufgabe", "Erste behobene Aufgabe");
+                        if (new[] { "s1", "s2", "s3" }.All(id => freigeschalteteErfolge.Contains("aufgabe-" + id)))
+                            SchalteErfolg("drei-aufgaben", "Drei Aufgaben gelöst");
+                        SpeichereFortschritt();
+                    }
+                }
+                else
+                {
+                    ergebnis.Text = mangel;
+                    ergebnis.FontWeight = FontWeights.SemiBold;
+                    ergebnis.Foreground = (Brush)FindResource("Warn");
+                }
+    }
+
+    void ZeigeAktiveAufgabe(Szenario dieses)
+    {
+        AktiveAufgabeTitel.Text = "Aufgabe · " + dieses.Titel;
+        AktiveAufgabePanel.Visibility = Visibility.Visible;
+        AktiveAufgabePanel.IsExpanded = true;
+        AktiveAufgabeInhalt.Children.Clear();
+        AktiveAufgabeInhalt.Children.Add(Fliesstext(dieses.Auftrag));
+        var zeile = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+        var ergebnis = Fliesstext("");
+        var hinweis = Fliesstext("");
+        var tipp = new Button { Content = "Hinweis", Style = (Style)FindResource("AktionsKnopf") };
+        var pruefen = new Button { Content = "Aufgabe auswerten", Style = (Style)FindResource("AktionsKnopf") };
+        var reset = new Button { Content = "Neu starten", Style = (Style)FindResource("AktionsKnopf") };
+        tipp.Click += (_, _) => hinweis.Text = hinweis.Text.Length == 0 ? dieses.Hinweis : "";
+        pruefen.Click += (_, _) => WerteSzenario(dieses, ergebnis);
+        reset.Click += (_, _) =>
+        {
+            if (!DarfErsetzen()) return;
+            SetzeProjekt(dieses.Anfang(), null, true);
+            ZeigeAktiveAufgabe(dieses);
+        };
+        if (dieses.Id == "s4")
+        {
+            var prioritaet = new ComboBox { Margin = new Thickness(0, 4, 0, 6), ItemsSource = new[] { "niedrig", "mittel", "hoch", "kritisch" }, SelectedIndex = 1 };
+            AktiveAufgabeInhalt.Children.Add(Beschriftung("Deine Priorität"));
+            AktiveAufgabeInhalt.Children.Add(prioritaet);
+            pruefen.Click += (_, _) => ergebnis.Text += Environment.NewLine + (prioritaet.SelectedIndex == 2 ? "Die Beispielpriorität ist ebenfalls hoch." : "Die Beispielpriorität für einen stehenden Arbeitsplatz ist hoch. Deine Wahl ändert die technische Bewertung nicht.");
+        }
+        zeile.Children.Add(tipp);
+        zeile.Children.Add(reset);
+        zeile.Children.Add(pruefen);
+        AktiveAufgabeInhalt.Children.Add(zeile);
+        AktiveAufgabeInhalt.Children.Add(hinweis);
+        AktiveAufgabeInhalt.Children.Add(ergebnis);
     }
 
     void BauePruefung(StackPanel ziel)
@@ -608,7 +652,7 @@ public partial class MainWindow
                 Background = (Brush)Application.Current.FindResource("Bg2"),
                 BorderBrush = (Brush)Application.Current.FindResource("Linie"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = new CornerRadius(2),
                 Padding = new Thickness(8, 4, 8, 4),
                 Margin = new Thickness(0, 2, 0, 2),
                 Child = new TextBlock { Text = schicht }
@@ -676,7 +720,7 @@ public partial class MainWindow
     void Einstellungen_Click(object sender, RoutedEventArgs e)
     {
         var stapel = new StackPanel();
-        var wellen = new CheckBox { Content = "Hintergrundwellen", IsChecked = wellenAn };
+        var wellen = new CheckBox { Content = "Netzwerkhintergrund", IsChecked = wellenAn, ToolTip = "Abstraktes Netz im Titel, in der Gerätebibliothek und auf den Lernseiten. Die Arbeitsfläche bleibt ruhig." };
         var raster = new CheckBox { Content = "Raster und Einrasten", IsChecked = rasterAn };
         var animation = new CheckBox { Content = "Paketanzeige entlang der Leitung", IsChecked = animationAn };
         wellen.Checked += (_, _) => SetzeWellen(true);
@@ -811,14 +855,13 @@ public partial class MainWindow
     void SetzeWellen(bool an)
     {
         wellenAn = an;
-        WellenFeld.Aktiv = an;
-        WellenFeld.Anwenden();
+        SyncNetz();
     }
 
     void Hilfe_Click(object sender, RoutedEventArgs e)
     {
         OeffneDialog("Hilfe", Fliesstext(
-            """
+            $"""
             Geräte aus der linken Liste auf die Fläche ziehen. Verbinden koppelt zwei konkrete Anschlüsse, zum Beispiel Ethernet0 mit Fa0/1. Ein belegter Anschluss oder eine Verbindung eines Anschlusses mit sich selbst wird abgelehnt und begründet.
 
             Start sendet einen Ping von der gewählten Quelle an die Ziel-IPv4. Die Berechnung ist sofort fertig. Die Paketanzeige spielt danach die echten Schritte ab. Stopp ist nur während dieser Wiedergabe aktiv. Zurücksetzen leert ARP-Cache und MAC-Tabellen, nicht die Konfiguration.
@@ -827,7 +870,7 @@ public partial class MainWindow
 
             Strg+S speichert, Strg+O öffnet, Strg+Z und Strg+Y gehen durch die Stände, Entf löscht, Strg+C kopiert Geräte ohne ihre Kabel, Strg+Mausrad zoomt.
 
-            Version 0.2.0 simuliert Ethernet, VLAN, WLAN über einen Access Point, IPv4, IPv6, ARP, ND, ICMP, DHCP, DNS, TCP-Handshake, UDP, NAT und Firewall-Regeln. Nicht simuliert: Spanning Tree, SLAAC, DHCPv6, TLS-Inhalt, FTP-Dateien, Funkverschlüsselung. Glasfaser und WAN leiten wie Ethernet. Beim Start kann NetLab bei GitHub nach einer neueren Version fragen. Der Installer startet erst nach Bestätigung.
+            Version {Produkt.Version} simuliert Ethernet, VLAN, WLAN über einen Access Point, IPv4, IPv6, ARP, ND, ICMP, DHCP, DNS, TCP-Handshake, UDP, NAT und Firewall-Regeln. Nicht simuliert: Spanning Tree, SLAAC, DHCPv6, TLS-Inhalt, FTP-Dateien, Funkverschlüsselung. Glasfaser und WAN leiten wie Ethernet. Der Netzwerkhintergrund lässt sich in den Einstellungen abschalten. Beim Start kann NetLab bei GitHub nach einer neueren Version fragen. Der Installer startet erst nach Bestätigung.
             """));
     }
 

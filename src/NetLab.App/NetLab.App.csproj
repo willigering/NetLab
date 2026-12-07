@@ -3,17 +3,18 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>NetLab</RootNamespace>
     <AssemblyName>NetLab</AssemblyName>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Product>NetLab</Product>
     <Authors>Willi Gering</Authors>
     <Company>Gering Digital</Company>
     <Copyright>Copyright (c) 2026 Willi Gering, Gering Digital</Copyright>
-    <Description>NetLab 0.2.0 – interaktive Netzwerkwerkstatt. Simulation nur im Programm.</Description>
+    <Description>NetLab 0.3.0 – interaktive Netzwerkwerkstatt. Simulation nur im Programm.</Description>
     <SatelliteResourceLanguages>de</SatelliteResourceLanguages>
     <ApplicationIcon>Ressourcen\netlab.ico</ApplicationIcon>
   </PropertyGroup>

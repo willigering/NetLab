@@ -4,5 +4,6 @@ obj/
 *.user
 TestResults/
 release/
+publish/
 *.netlab
 !tests/**/*.netlab

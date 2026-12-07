@@ -3,7 +3,7 @@
 Interaktive Netzwerkwerkstatt von Gering Digital.
 
 **Entwickler:** Willi Gering  
-**Version:** 0.2.0  
+**Version:** 0.3.0  
 **Plattform:** Windows 11, .NET 10, WPF
 
 NetLab simuliert Netzwerke nur im Programm. Es öffnet keine Sockets und verändert kein physisches Netz.
@@ -30,7 +30,9 @@ Enthalten und in der Engine geprüft:
 
 Nicht simuliert und deshalb nicht als Funktion behauptet: Spanning Tree, SLAAC, DHCPv6, DHCP-Relay, TLS-Inhalt, FTP-Dateien, Funkverschlüsselung, rekursives Routing.
 
-Veröffentlichte Dateien von Version 0.2.0: `NetLab-Setup.exe` und `NetLab-Windows.zip` unter https://github.com/willigering/NetLab/releases/latest . Die Produktseite ist https://geringdigital.de/netlab/ . Auf der Startseite von geringdigital.de gibt es keine eigene NetLab-Kachel.
+Die Oberfläche verwendet kleine Ecken, klare Flächen und Türkis als Akzent. Ein abstraktes Netz liegt im Titel, in der Gerätebibliothek und auf den Lernseiten. Es lässt sich in den Einstellungen abschalten. Die Arbeitsfläche bleibt ohne dieses Netz.
+
+Veröffentlichte Dateien von Version 0.3.0: `NetLab-Setup.exe` und `NetLab-Windows.zip` unter https://github.com/willigering/NetLab/releases/latest . Die Produktseite ist https://geringdigital.de/netlab/ . Auf der Startseite von geringdigital.de gibt es keine eigene NetLab-Kachel.
 
 ## Bauen
 
