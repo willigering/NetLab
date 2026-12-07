@@ -1,3 +1,11 @@
+NetLab 0.4.0
+
+- Zwanzig Lektionen für die Systemintegration: Grundlagen, OSI und TCP/IP, IPv4, Subnetting, IPv6, ARP, Switch, VLAN, Gateway, Ping, Routing, DHCP, DNS, TCP/UDP, NAT, Firewall und eine feste Diagnosereihenfolge.
+- Jede Lektion beantwortet, was der Begriff ist, wie er funktioniert, wann man ihn braucht, welches Problem er löst, wie man ihn anwendet, welche Vor- und Nachteile er hat, welche Anfängerfehler typisch sind und welche Alternative es gibt.
+- Beispiele und die Kästen „Deine Ausgabe sollte wie folgt aussehen:“ stammen aus der Simulation, nicht aus einer Schätzung.
+- Zehn Werkstattaufgaben, darunter VLAN, DHCP, DNS, NAT, falsche Maske und eine fehlende Route in beide Richtungen. Die Referenzausgabe bleibt während der Arbeit sichtbar.
+- Geräte, Eigenschaften, Terminal, Paketspur und Ergebnis lassen sich in der Breite ziehen. Fokus blendet die Seitenleisten aus, Standard stellt 240, 320 und 260 wieder her. Die Anordnung bleibt gespeichert. Das Terminal bleibt mindestens 160 Pixel hoch.
+
 NetLab 0.3.1
 
 - Lernpfad und Aufgaben sind mittig angeordnet. Lernstufen sind gruppiert, Antworten und Rückmeldung bleiben nach der Auswertung sichtbar.

@@ -23,7 +23,7 @@ Enthalten und in der Engine geprüft:
 - NAT auf der markierten äußeren Schnittstelle, Firewall mit erster passender Regel
 - Terminal gegen den simulierten Zustand
 - Speichern und Öffnen als `.netlab`, Format 1
-- Zwölf Lektionen, vier Fehlersuchen, Übungsprüfung, Subnetting und VLSM
+- Zwanzig Lektionen, zehn Fehlersuchen, Übungsprüfung, Subnetting und VLSM
 - OSI-Markierung am gewählten Paketschritt, lokaler Hinweis in fünf Stufen
 - Installer pro Benutzer unter `installer\NetLab.nsi`
 - Updateprüfung gegen das GitHub-Release. Der Installer startet erst nach Bestätigung und nur mit passender SHA-256-Prüfsumme
