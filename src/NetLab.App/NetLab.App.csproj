@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>NetLab</RootNamespace>
     <AssemblyName>NetLab</AssemblyName>
-    <Version>0.3.1</Version>
+    <Version>0.3.2</Version>
     <Product>NetLab</Product>
     <Authors>Willi Gering</Authors>
     <Company>Gering Digital</Company>
