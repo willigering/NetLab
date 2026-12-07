@@ -1,7 +1,7 @@
 NetLab 0.3.2
 
 - Aufgaben zeigen vor dem Prüfen: „Deine Ausgabe sollte wie folgt aussehen:“ mit dem geforderten Ergebnis.
-- Eingaben und Ausgabe sind getrennt; Zeilenumbrüche bleiben sichtbar.
+- Die erwartete Rückmeldung steht in der Aufgabenliste und in der aktiven Werkstatt; die fachlichen Ziele bleiben im Auftrag sichtbar.
 
 NetLab 0.3.1
 
