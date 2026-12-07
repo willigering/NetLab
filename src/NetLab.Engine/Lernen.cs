@@ -69,7 +69,7 @@ public static class Lernen
                 new Quizfrage("Erste nutzbare Adresse in 192.168.10.0/24?", new[] { "192.168.10.1", "192.168.10.0", "192.168.10.255" }, 0, "192.168.10.0 ist die Netzadresse, 192.168.10.255 der Broadcast."),
                 new Quizfrage("Wie viele nutzbare Adressen hat ein /31?", new[] { "2", "0", "254" }, 0, "RFC 3021 nutzt beide Adressen des Paares.")
             }),
-        new("l6", 4, "Switching", "ARP",
+        new("l6", 3, "Switching", "ARP",
             """
             IP allein bringt einen Rahmen nicht über Ethernet. Der Absender braucht die MAC-Adresse des nächsten Geräts. Liegt das Ziel im eigenen Netz, ist das die MAC des Ziels. Liegt es außerhalb, ist es die MAC des Standardgateways.
 
@@ -82,7 +82,7 @@ public static class Lernen
                 new Quizfrage("Wohin geht eine ARP-Anfrage?", new[] { "An die Broadcast-MAC", "Immer nur an den Router", "An die Adresse 127.0.0.1" }, 0, "Die Anfrage muss jeder hören, weil der Absender die Ziel-MAC noch nicht kennt."),
                 new Quizfrage("Welche MAC sucht ein PC für ein Ziel in einem anderen Netz?", new[] { "Die MAC des Gateways", "Die MAC des weit entfernten Servers", "Eine zufällige MAC" }, 0, "Der nächste Hop im eigenen Netz ist das Gateway. Der Server liegt hinter dem Router.")
             }),
-        new("l7", 5, "Routing", "Ping und der Rückweg",
+        new("l7", 4, "Routing", "Ping und der Rückweg",
             """
             Ein Ping sendet ICMP Echo Requests und erwartet Echo Replies. NetLab prüft dabei Schnittstelle, Adresse, Netzgrenze, nächsten Hop, ARP, Switch-Weiterleitung, Route und den Rückweg. Vier Wiederholungen sind der Normalfall. Die angezeigte Zeit ist eine Simulationszeit von einer Millisekunde je durchlaufenem Kabel, keine gemessene Laborzeit.
 
@@ -95,7 +95,7 @@ public static class Lernen
                 new Quizfrage("Wann ist ein Ping in NetLab erfolgreich?", new[] { "Wenn die Echo Reply ankommt", "Sobald das Kabel grün ist", "Wenn ARP einmal gesendet wurde" }, 0, "Grün ist nur der Verbindungszustand. Erfolg ist die Antwort."),
                 new Quizfrage("Was passiert bei TTL 1 an einem Router, der weiterleiten müsste?", new[] { "Er verwirft und kann Time Exceeded senden", "Er setzt TTL wieder auf 64 und leitet weiter", "Er wandelt das Paket in DNS um" }, 0, "Der Router darf das Paket nicht mehr weiterreichen.")
             }),
-        new("l8", 5, "Routing", "Statische Route und längstes Präfix",
+        new("l8", 4, "Routing", "Statische Route und längstes Präfix",
             """
             Eine verbundene Route entsteht aus der Adresse einer aktiven Schnittstelle. Zusätzlich kann ein Router eine statische Route tragen: Zielnetz, Präfix, nächster Hop. Der nächste Hop muss direkt an einer Router-Schnittstelle erreichbar sein. Eine Route, deren Hop selbst wieder geroutet werden müsste, wird nicht verwendet.
 
@@ -108,7 +108,7 @@ public static class Lernen
                 new Quizfrage("Welche Route gewinnt für 10.1.2.5: 10.1.0.0/16 oder 10.1.2.0/24?", new[] { "10.1.2.0/24", "10.1.0.0/16", "Beide gleichzeitig" }, 0, "Das längere Präfix ist der speziellere Eintrag."),
                 new Quizfrage("Was ist 0.0.0.0/0?", new[] { "Die Standardroute", "Die Broadcast-Adresse eines /24", "Eine MAC-Adresse" }, 0, "Sie passt auf jedes Ziel, verliert aber gegen jedes längere Präfix.")
             }),
-        new("l9", 4, "Switching", "VLAN",
+        new("l9", 3, "Switching", "VLAN",
             """
             Ein Access-Port legt den Rahmen in genau ein VLAN. Ein Trunk trägt mehrere VLANs zwischen Switches. Die MAC-Tabelle gilt je VLAN, damit eine Adresse aus VLAN 10 nicht in VLAN 20 auftaucht. Ports ohne Eintrag bleiben bei VLAN 1, damit ein älteres Projekt sich weiter verhält wie ein einziges Netz.
 
@@ -130,7 +130,7 @@ public static class Lernen
                 new Quizfrage("Was passiert ohne DHCP-Server?", new[] { "Die Schnittstelle bleibt ohne Adresse", "NetLab wählt 192.168.0.1", "Es wird immer APIPA gesetzt" }, 0, "Kein Angebot heißt keine erfundene Adresse."),
                 new Quizfrage("Welches VLAN sieht der DHCP-Server?", new[] { "Das VLAN des Access-Ports, über den der Discover kommt", "Immer VLAN 99", "Kein VLAN, DHCP ignoriert Layer 2" }, 0, "Der Pool antwortet nur im eingetragenen VLAN.")
             }),
-        new("l11", 5, "Routing", "DNS, TCP und UDP",
+        new("l11", 4, "Routing", "DNS, TCP und UDP",
             """
             nslookup schickt eine Anfrage an den eingetragenen DNS-Server, Port 53, UDP. Der Server antwortet nur mit einem Namen, der in seiner Tabelle steht. Ein unbekannter Name liefert keine Adresse.
 
@@ -141,7 +141,7 @@ public static class Lernen
                 new Quizfrage("Was liefert nslookup für einen Namen ohne Eintrag?", new[] { "Keine Adresse", "Immer die Adresse des DNS-Servers als Antwort", "Eine zufällige öffentliche Adresse" }, 0, "Unbekannte Namen bleiben unbekannt."),
                 new Quizfrage("Wann zeigt netstat eine Sitzung?", new[] { "Nach einem Handshake an einen geöffneten Port", "Nach jedem Ping", "Schon beim Tippen des Befehls" }, 0, "Ohne hörenden Dienst gibt es keinen Handshake.")
             }),
-        new("l12", 5, "Routing", "NAT und Firewall",
+        new("l12", 4, "Routing", "NAT und Firewall",
             """
             NAT auf einem Router schreibt die private Quelladresse in die Adresse der äußeren Schnittstelle um, wenn das Paket dort hinausgeht. Die Antwort wird zurückübersetzt, bevor der Router sie als eigenes Paket ansieht. Ohne Rückroute auf der Außenseite ist NAT der Grund, warum die Antwort überhaupt ankommt. Eine vorhandene Route zurück braucht kein NAT.
 

@@ -109,6 +109,7 @@
     </Style>
 
     <Style x:Key="AktionsKnopf" TargetType="Button">
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="Background" Value="{StaticResource Flaeche}"/>
       <Setter Property="Foreground" Value="{StaticResource Text}"/>
       <Setter Property="BorderBrush" Value="{StaticResource Linie}"/>
@@ -124,7 +125,7 @@
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Border x:Name="Huelle" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="2" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
@@ -336,19 +337,23 @@
 
     <Style TargetType="RadioButton">
       <Setter Property="Foreground" Value="{StaticResource Text}"/>
-      <Setter Property="Margin" Value="0,3"/>
+      <Setter Property="Margin" Value="0,5"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FontSize" Value="13"/>
       <Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-              <Border x:Name="Kasten" Width="14" Height="14" Background="{StaticResource Eingabe}" BorderBrush="{StaticResource LinieHell}" BorderThickness="1" CornerRadius="2" VerticalAlignment="Center" SnapsToDevicePixels="True">
-                <Rectangle x:Name="Kern" Width="6" Height="6" Fill="{StaticResource Akzent}" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Grid Background="Transparent">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <Border x:Name="Kasten" Width="14" Height="14" Background="{StaticResource Eingabe}" BorderBrush="{StaticResource LinieHell}" BorderThickness="1" CornerRadius="7" VerticalAlignment="Top" Margin="0,6,0,0" SnapsToDevicePixels="True">
+                <Ellipse x:Name="Kern" Width="6" Height="6" Fill="{StaticResource Akzent}" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center"/>
               </Border>
-              <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True"/>
-            </StackPanel>
+              <ContentPresenter Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+            </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsChecked" Value="True">
                 <Setter TargetName="Kasten" Property="BorderBrush" Value="{StaticResource Akzent}"/>
