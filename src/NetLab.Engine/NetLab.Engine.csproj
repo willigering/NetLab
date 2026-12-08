@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>NetLab.Engine</RootNamespace>
     <AssemblyName>NetLab.Engine</AssemblyName>
-    <Version>0.4.0</Version>
+    <Version>0.4.1</Version>
     <Authors>Willi Gering</Authors>
     <Company>Gering Digital</Company>
     <Copyright>Copyright (c) 2026 Willi Gering, Gering Digital</Copyright>
