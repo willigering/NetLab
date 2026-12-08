@@ -1,3 +1,7 @@
+NetLab 0.4.1
+
+- Übernimmt den globalen Lernstand-Ordner aus der DEV Suite beim Start. Vorhandene Lernstände werden bei einem leeren Ziel kopiert.
+
 NetLab 0.4.0
 
 - Zwanzig Lektionen für die Systemintegration: Grundlagen, OSI und TCP/IP, IPv4, Subnetting, IPv6, ARP, Switch, VLAN, Gateway, Ping, Routing, DHCP, DNS, TCP/UDP, NAT, Firewall und eine feste Diagnosereihenfolge.

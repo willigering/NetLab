@@ -1,4 +1,5 @@
 using System.IO;
+using DevSuite.Speicherung;
 using IoPath = System.IO.Path;
 using System.Text.Json;
 using System.Windows;
@@ -76,6 +77,8 @@ public partial class MainWindow : Window
     int pingErfolge;
     int aufgabenErfolge;
     int subnetzErfolge;
+    GlobalerLernstand.Startort? lernstandOrt;
+    bool lernstandSpeicherfehlerGemeldet;
 
     Lage lage = new();
     string bereich = "werkstatt";
@@ -88,7 +91,7 @@ public partial class MainWindow : Window
         spielTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
         spielTimer.Tick += (_, _) => SpielTick();
         if (!selbsttest && !bildlauf) LadeEinstellungen();
-        LadeFortschritt();
+        if (!selbsttest && !bildlauf) LadeFortschritt();
         if (selbsttest || bildlauf || !LadeAutosave())
             SetzeProjekt(Beispiel.Firmennetz(), null, false);
         BauePalette();
@@ -100,6 +103,7 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             AktualisiereSimulation();
+            if (lernstandOrt?.Hinweis is { } hinweis) Hinweis(hinweis);
             if (!selbsttest && !bildlauf && lage.UpdateBeimStart)
                 await PruefeUpdate(automatisch: true);
         };
@@ -307,7 +311,9 @@ public partial class MainWindow : Window
 
     void LadeFortschritt()
     {
-        var pfad = IoPath.Combine(DatenOrdner(), "fortschritt.json");
+        var lokal = IoPath.Combine(DatenOrdner(), "fortschritt.json");
+        lernstandOrt = GlobalerLernstand.Ermitteln("NetLab", lokal, lokal);
+        var pfad = lernstandOrt.Datei;
         if (!File.Exists(pfad)) return;
         try
         {
@@ -336,7 +342,16 @@ public partial class MainWindow : Window
             Aufgaben = aufgabenErfolge,
             Subnetze = subnetzErfolge
         };
-        File.WriteAllText(IoPath.Combine(DatenOrdner(), "fortschritt.json"), JsonSerializer.Serialize(stand, Json));
+        try
+        {
+            GlobalerLernstand.AtomarSchreiben(lernstandOrt!.Datei, JsonSerializer.Serialize(stand, Json));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (lernstandSpeicherfehlerGemeldet) return;
+            lernstandSpeicherfehlerGemeldet = true;
+            Hinweis("Der Lernstand konnte nicht gespeichert werden. Prüfe, ob der gewählte Ordner erreichbar ist.");
+        }
     }
 
     bool LadeAutosave()

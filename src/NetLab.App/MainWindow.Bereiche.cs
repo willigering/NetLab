@@ -616,7 +616,14 @@ public partial class MainWindow
                 var pfad = datei;
                 ProjekteHost.Children.Add(Aktion(System.IO.Path.GetFileName(datei), (_, _) => OeffneDatei(pfad)));
             }
-        ProjekteHost.Children.Add(Info("Projekte und Lernstand liegen unter %AppData%\\NetLab und werden beim Schließen nicht gelöscht."));
+        ProjekteHost.Children.Add(Info("Automatische Projektsicherungen liegen unter %AppData%\\NetLab."));
+        if (lernstandOrt is { } ort)
+        {
+            ProjekteHost.Children.Add(Info(ort.Global
+                ? "Lernstand wird aus der DEV Suite übernommen. Änderungen gelten beim nächsten Start."
+                : "Lernstand wird lokal gespeichert."));
+            ProjekteHost.Children.Add(Info(ort.Datei));
+        }
     }
 
     void BaueWissen()
@@ -808,7 +815,7 @@ public partial class MainWindow
         var stapel = new StackPanel();
         var text = "Version " + ReleasePruefung.Anzeige(stand.Version) + " ist veröffentlicht. Installiert ist " + Produkt.Version + ".";
         if (!string.IsNullOrWhiteSpace(stand.Notizen)) text += "\n\n" + stand.Notizen;
-        text += "\n\nDer Installer wird erst jetzt geladen und nur gestartet, wenn die SHA-256-Prüfsumme zum Release passt. Projekte und Lernstand unter %AppData%\\NetLab bleiben erhalten.";
+        text += "\n\nDer Installer wird erst jetzt geladen und nur gestartet, wenn die SHA-256-Prüfsumme zum Release passt. Projekte und Lernstand bleiben erhalten.";
         stapel.Children.Add(Fliesstext(text));
         stapel.Children.Add(Aktion("Herunterladen und installieren", (_, _) => _ = InstallerStarten(stand)));
         stapel.Children.Add(Aktion("Später", (_, _) => DialogZu()));
