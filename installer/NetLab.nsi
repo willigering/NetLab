@@ -5,7 +5,7 @@ SetCompressor /SOLID lzma
 RequestExecutionLevel user
 
 !ifndef VERSION
-  !define VERSION "0.4.3"
+  !define VERSION "0.4.4"
 !endif
 !ifndef SRC
   !error "SRC fehlt"
