@@ -98,6 +98,7 @@ public partial class MainWindow : Window
         TerminalAusgabe.Text = "Befehle wirken nur in der Simulation. „hilfe“ listet Version " + Produkt.Version + ".\n";
         StateChanged += (_, _) => FensterZustand();
         Closing += (_, _) => BeimSchliessen();
+        ChiquitaEinrichten();
         Closed += (_, _) => { NetzHintergrund.SetzeLauf(false); spielTimer.Stop(); pruefungsTimer?.Stop(); };
         PreviewKeyDown += VorschauTaste;
         Loaded += async (_, _) =>

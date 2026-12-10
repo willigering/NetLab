@@ -199,7 +199,7 @@
               <ColumnDefinition Width="6"/>
               <ColumnDefinition Width="*" MinWidth="160"/>
             </Grid.ColumnDefinitions>
-            <Border Style="{StaticResource KarteRahmen}" Margin="0,4,4,0">
+            <Border x:Name="TerminalKarte" Style="{StaticResource KarteRahmen}" Margin="0,4,4,0">
               <DockPanel>
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
                   <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE756;" Foreground="{StaticResource Akzent}" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"/>
