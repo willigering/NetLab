@@ -1,3 +1,7 @@
+NetLab 0.4.2
+
+- Neues verstecktes Extra: ein Code-Chat, der Code und Konsole auswertet.
+
 NetLab 0.4.1
 
 - Übernimmt den globalen Lernstand-Ordner aus der DEV Suite beim Start. Vorhandene Lernstände werden bei einem leeren Ziel kopiert.
