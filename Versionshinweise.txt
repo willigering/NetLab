@@ -1,3 +1,7 @@
+NetLab 0.4.3
+
+- Das versteckte Extra reagiert jetzt nach einem Klick auf jede Stelle der Konsole.
+
 NetLab 0.4.2
 
 - Neues verstecktes Extra: ein Code-Chat, der Code und Konsole auswertet.
