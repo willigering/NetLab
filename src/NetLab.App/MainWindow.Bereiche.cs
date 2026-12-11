@@ -139,7 +139,6 @@ public partial class MainWindow
             var karte = Karte(AufgabenHost);
             karte.Children.Add(new TextBlock { Text = szenario.Titel, FontWeight = FontWeights.SemiBold });
             karte.Children.Add(Fliesstext(szenario.Auftrag));
-            SzenarioAusgabeAnhaengen(karte, szenario);
             var hinweis = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Gedimmt"), Visibility = Visibility.Collapsed, Margin = new Thickness(0, 6, 0, 0) };
             var zeile = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
             var laden = Aktion("In die Werkstatt", (_, _) =>
@@ -201,7 +200,6 @@ public partial class MainWindow
         AktiveAufgabePanel.Visibility = Visibility.Visible;
         AktiveAufgabePanel.IsExpanded = true;
         AktiveAufgabeInhalt.Children.Clear();
-        SzenarioAusgabeAnhaengen(AktiveAufgabeInhalt, dieses);
         var zeile = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
         var ergebnis = Fliesstext("");
         var auftrag = Aktion("Auftrag lesen", (_, _) => OeffneDialog(dieses.Titel, Fliesstext(dieses.Auftrag)));
@@ -949,13 +947,6 @@ public partial class MainWindow
             AusgabeKasten(ziel, inhalt.Trim());
             rest = ende < 0 ? "" : rest[(ende + Lernausgaben.Ende.Length)..];
         }
-    }
-
-    void SzenarioAusgabeAnhaengen(Panel ziel, Szenario szenario)
-    {
-        var text = Szenarien.ErwarteterText(szenario);
-        AusgabeKasten(ziel, text);
-        ziel.Children.Add(Info("Das ist eine Referenz aus der gelösten Beispielanordnung. Eine andere Topologie besteht ebenfalls, wenn die Prüfung ohne Mangel durchläuft. Simulationszeiten hängen von der Kabellänge ab."));
     }
 
     void AusgabeKasten(Panel ziel, string text)
