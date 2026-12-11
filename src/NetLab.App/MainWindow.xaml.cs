@@ -275,9 +275,9 @@ public partial class MainWindow : Window
             RasterKasten.IsChecked = rasterAn;
             AnimationKasten.IsChecked = animationAn;
             Welt.RasterAktiv = rasterAn;
-            if (lage.Links >= 0) SpalteLinks.Width = new GridLength(lage.Links);
-            if (lage.Rechts >= 0) SpalteRechts.Width = new GridLength(lage.Rechts);
-            if (lage.Unten >= 160) ZeileUnten.Height = new GridLength(lage.Unten);
+            if (lage.Links >= 0) SpalteLinks.Width = new GridLength(lage.Links is 240 or 232 ? 200 : lage.Links);
+            if (lage.Rechts >= 0) SpalteRechts.Width = new GridLength(lage.Rechts == 320 ? 300 : lage.Rechts);
+            if (lage.Unten >= 160) ZeileUnten.Height = new GridLength(lage.Unten == 260 ? 340 : lage.Unten);
             bereich = string.IsNullOrWhiteSpace(lage.Bereich) ? "werkstatt" : lage.Bereich;
             letzteDateien.Clear();
             letzteDateien.AddRange(lage.Letzte.Where(File.Exists).Take(8));
@@ -2359,25 +2359,25 @@ public partial class MainWindow : Window
     {
         SpalteLinks.Width = new GridLength(0);
         SpalteRechts.Width = new GridLength(0);
-        if (ZeileUnten.Height.Value < 280) ZeileUnten.Height = new GridLength(320);
+        if (ZeileUnten.Height.Value < 280) ZeileUnten.Height = new GridLength(380);
         SpeichereEinstellungen();
         Status("Fokus: Geräte und Eigenschaften sind ausgeblendet.");
     }
 
     void StandardFenster_Click(object sender, RoutedEventArgs e)
     {
-        SpalteLinks.Width = new GridLength(240);
-        SpalteRechts.Width = new GridLength(320);
-        ZeileUnten.Height = new GridLength(260);
+        SpalteLinks.Width = new GridLength(200);
+        SpalteRechts.Width = new GridLength(300);
+        ZeileUnten.Height = new GridLength(340);
         SpeichereEinstellungen();
         Status("Fensteranordnung zurückgesetzt.");
     }
 
     void LinksKlappen_Click(object sender, RoutedEventArgs e)
-        => SpalteLinks.Width = new GridLength(SpalteLinks.Width.Value < 40 ? 240 : 0);
+        => SpalteLinks.Width = new GridLength(SpalteLinks.Width.Value < 40 ? 200 : 0);
 
     void RechtsKlappen_Click(object sender, RoutedEventArgs e)
-        => SpalteRechts.Width = new GridLength(SpalteRechts.Width.Value < 40 ? 320 : 0);
+        => SpalteRechts.Width = new GridLength(SpalteRechts.Width.Value < 40 ? 300 : 0);
 
     void Auswahl_Click(object sender, RoutedEventArgs e)
     {

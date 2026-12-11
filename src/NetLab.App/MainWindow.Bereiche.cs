@@ -980,9 +980,9 @@ public sealed class Lage
     public bool Raster { get; set; } = true;
     public bool Animation { get; set; } = true;
     public bool Wellen { get; set; } = true;
-    public double Links { get; set; } = 232;
-    public double Rechts { get; set; } = 320;
-    public double Unten { get; set; } = 260;
+    public double Links { get; set; } = 200;
+    public double Rechts { get; set; } = 300;
+    public double Unten { get; set; } = 340;
     public string Bereich { get; set; } = "werkstatt";
     public bool UpdateBeimStart { get; set; } = true;
     public List<string> Letzte { get; set; } = new();
