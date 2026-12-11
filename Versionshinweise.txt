@@ -1,3 +1,8 @@
+NetLab 0.4.6
+
+- Neue Standardaufteilung: Terminal und untere Leiste sind größer, Geräte- und Eigenschaftsleiste schmaler.
+- Alte Standardmaße werden einmalig auf die neue Aufteilung gesetzt; „Standard“ stellt sie jederzeit wieder her.
+
 NetLab 0.4.5
 
 - Die Beispiele sind aus den Aufgaben entfernt.
