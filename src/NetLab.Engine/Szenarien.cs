@@ -11,7 +11,12 @@ public sealed record Szenario(
 
 public static class Szenarien
 {
-    public static IReadOnlyList<Szenario> Alle { get; } = new Szenario[]
+    public static IReadOnlyList<Szenario> Alle => alle ??= Grundaufgaben.Concat(Aufgabenkatalog.Alle).ToList();
+
+    static IReadOnlyList<Szenario>? alle;
+
+    /// <summary>Die zehn ersten Aufgaben (s1 bis s10), fest im Code.</summary>
+    public static IReadOnlyList<Szenario> Grundaufgaben { get; } = new Szenario[]
     {
         new("s1", "Unterbrochene Leitung",
             "PC-01 soll PC-02 erreichen. Beide bleiben im Netz 192.168.1.0/24. Die Topologie darf abweichen, die Erreichbarkeit nicht. Eine bestandene Lösung antwortet mit 0 Prozent Verlust.",

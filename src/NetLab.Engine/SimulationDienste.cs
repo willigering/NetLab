@@ -147,6 +147,8 @@ public static partial class Simulator
             Notiz(von, "TCP", "TCP SYN an " + ziel.Trim() + ":" + portNummer + ". Es wird nur der Handshake simuliert, kein Inhalt.", false, null, null, null, Info(syn));
             if (!Absenden(von, port, ziel.Trim(), syn, port.Ipv4))
                 return grund ?? "Das TCP-SYN konnte nicht gesendet werden.";
+            if (!tcpOffen && grund != null)
+                return "Keine TCP-Verbindung. " + grund;
             if (!tcpOffen)
                 return "Kein Dienst hat den Handshake auf Port " + portNummer + " abgeschlossen. Eine Sitzung wurde nicht erfunden.";
             var extra = portNummer switch
@@ -738,7 +740,7 @@ public static partial class Simulator
             _ => TransportArt.Beliebig
         };
 
-        static string TransportName(Rahmen rahmen) => TransportVon(rahmen).ToString();
+        static string TransportName(Rahmen rahmen) => TransportVon(rahmen).ToString().ToUpperInvariant();
 
         static bool NetzPasst(string netz, int praefix, string? ip)
         {

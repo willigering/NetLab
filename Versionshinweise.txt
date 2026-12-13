@@ -1,3 +1,9 @@
+NetLab 0.4.7
+
+- 84 neue Aufgaben in drei Stufen (Einstieg, Aufbau, Diagnose) mit Prüfung gegen die tatsächliche Topologie und die Terminalausgaben, Hinweis, Musterlösung und Begründung. Aufgaben s1 bis s10 und ihr Fortschritt bleiben unverändert.
+- Neue Geräte: Laptop, Drucker und Internet/WAN mit eigenen Symbolen.
+- Neue Terminalbefehle: telnet <IPv4> <Port> und mac -a am Switch.
+
 NetLab 0.4.6
 
 - Neue Standardaufteilung: Terminal und untere Leiste sind größer, Geräte- und Eigenschaftsleiste schmaler.

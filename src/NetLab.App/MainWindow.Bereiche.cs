@@ -134,38 +134,72 @@ public partial class MainWindow
     {
         AufgabenHost.Children.Add(Ueberschrift("Aufgaben"));
         AufgabenHost.Children.Add(Info("Die Prüfung akzeptiert jede fachlich passende Topologie. Eine feste Geräteanordnung ist nicht verlangt."));
-        foreach (var szenario in Szenarien.Alle)
+        var namen = new Dictionary<int, string> { [1] = "Stufe 1 · Einstieg: Kabel, Port, Adresse", [2] = "Stufe 2 · Aufbau: Gateway, VLAN, DHCP, DNS, Dienste", [3] = "Stufe 3 · Diagnose: Routing, Firewall, NAT, mehrere Fehler" };
+        foreach (var gruppe in Szenarien.Alle.GroupBy(x => Math.Max(1, Aufgabenkatalog.Stufe(x.Id))).OrderBy(g => g.Key))
         {
-            var karte = Karte(AufgabenHost);
-            karte.Children.Add(new TextBlock { Text = szenario.Titel, FontWeight = FontWeights.SemiBold });
-            karte.Children.Add(Fliesstext(szenario.Auftrag));
-            var hinweis = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Gedimmt"), Visibility = Visibility.Collapsed, Margin = new Thickness(0, 6, 0, 0) };
-            var zeile = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-            var laden = Aktion("In die Werkstatt", (_, _) =>
+            var geloest = gruppe.Count(x => freigeschalteteErfolge.Contains("aufgabe-" + x.Id));
+            var inhalt = new StackPanel();
+            var rahmen = new Expander
             {
-                if (aktiveAufgabe != szenario)
-                {
-                    if (!DarfErsetzen()) return;
-                    SetzeProjekt(szenario.Anfang(), null, true);
-                    ZeigeAktiveAufgabe(szenario);
-                    Status(szenario.Titel + " geladen.");
-                }
-                ZeigeBereich("werkstatt");
-            });
-            var tipp = Aktion("Hinweis", (_, _) =>
-            {
-                hinweis.Text = szenario.Hinweis;
-                hinweis.Visibility = hinweis.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
-            });
-            zeile.Children.Add(laden);
-            zeile.Children.Add(tipp);
-            karte.Children.Add(zeile);
-            karte.Children.Add(hinweis);
+                Header = namen.GetValueOrDefault(gruppe.Key, "Stufe " + gruppe.Key) + "  ·  " + geloest + " von " + gruppe.Count() + " gelöst",
+                IsExpanded = gruppe.Key == 1,
+                Content = inhalt,
+                Foreground = (Brush)FindResource("Text"),
+                Margin = new Thickness(0, 8, 0, 0)
+            };
+            System.Windows.Automation.AutomationProperties.SetName(rahmen, namen.GetValueOrDefault(gruppe.Key, "Stufe " + gruppe.Key));
+            AufgabenHost.Children.Add(rahmen);
+            foreach (var szenario in gruppe) BaueAufgabenKarte(inhalt, szenario);
         }
         BauePruefung(AufgabenHost);
         var subnetting = new StackPanel();
         AufgabenHost.Children.Add(subnetting);
         BaueSubnetting(subnetting);
+    }
+
+    void BaueAufgabenKarte(StackPanel ziel, Szenario szenario)
+    {
+        var karte = Karte(ziel);
+        var gelöst = freigeschalteteErfolge.Contains("aufgabe-" + szenario.Id);
+        karte.Children.Add(new TextBlock { Text = (gelöst ? "✓ " : "") + szenario.Titel, FontWeight = FontWeights.SemiBold });
+        karte.Children.Add(Fliesstext(szenario.Auftrag));
+        var hinweis = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Gedimmt"), Visibility = Visibility.Collapsed, Margin = new Thickness(0, 6, 0, 0) };
+        var zeile = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+        var laden = Aktion("In die Werkstatt", (_, _) =>
+        {
+            if (aktiveAufgabe != szenario)
+            {
+                if (!DarfErsetzen()) return;
+                SetzeProjekt(szenario.Anfang(), null, true);
+                ZeigeAktiveAufgabe(szenario);
+                Status(szenario.Titel + " geladen.");
+            }
+            ZeigeBereich("werkstatt");
+        });
+        var tipp = Aktion("Hinweis", (_, _) =>
+        {
+            hinweis.Text = szenario.Hinweis;
+            hinweis.Visibility = hinweis.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        });
+        zeile.Children.Add(laden);
+        zeile.Children.Add(tipp);
+        if (szenario.Id.StartsWith('a'))
+        {
+            var lösung = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Gedimmt"), Visibility = Visibility.Collapsed, Margin = new Thickness(0, 6, 0, 0) };
+            var zeigen = Aktion("Musterlösung und Begründung", (_, _) =>
+            {
+                lösung.Text = "Musterlösung:\n- " + string.Join("\n- ", Aufgabenkatalog.Loesungsschritte(szenario.Id)) + "\n\nWarum: " + Aufgabenkatalog.Begruendung(szenario.Id)
+                    + "\n\nAndere richtige Wege sind erlaubt, solange die geprüften Ausgaben stimmen.";
+                lösung.Visibility = lösung.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            });
+            zeile.Children.Add(zeigen);
+            karte.Children.Add(zeile);
+            karte.Children.Add(hinweis);
+            karte.Children.Add(lösung);
+            return;
+        }
+        karte.Children.Add(zeile);
+        karte.Children.Add(hinweis);
     }
 
     void WerteSzenario(Szenario dieses, TextBlock ergebnis)

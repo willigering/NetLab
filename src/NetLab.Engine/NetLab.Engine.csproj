@@ -5,10 +5,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>NetLab.Engine</RootNamespace>
     <AssemblyName>NetLab.Engine</AssemblyName>
-    <Version>0.4.6</Version>
+    <Version>0.4.7</Version>
     <Authors>Willi Gering</Authors>
     <Company>Gering Digital</Company>
     <Copyright>Copyright (c) 2026 Willi Gering, Gering Digital</Copyright>
     <Description>NetLab-Simulationsengine. Sie öffnet keine Sockets und sendet nichts in das physische Netzwerk.</Description>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Kurs\*.*" />
+  </ItemGroup>
 </Project>

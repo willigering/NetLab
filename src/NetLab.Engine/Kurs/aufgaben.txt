@@ -1,0 +1,1089 @@
+# Aufgabenkatalog (erzeugt von werkzeug/aufgaben_gen.py, Quelle der Wahrheit ist diese Datei).
+# Aufbau: === Id | Stufe | Titel, danach auftrag/hinweis/grund/netz sowie Listen stoerung, ziele, halten, muster.
+
+=== a01 | 1 | Leitung zu PC-02 unterbrochen
+auftrag: PC-01 erreicht PC-02 nicht. Finde die Ursache an der Verbindung und stelle sie her.
+hinweis: Zuerst die unterste Schicht: Ist das Kabel in Ordnung? Ein Ping kann nur ankommen, wenn die Leitung aktiv ist.
+grund: Die Fehlersuche beginnt unten. Ein unterbrochenes Kabel (Schicht 1) macht jede Adresseinstellung wirkungslos. Erst wenn die Leitung steht, lohnt der Blick auf IP und Dienste.
+netz: zwei-pcs
+stoerung:
+  leitung PC-02 unterbrochen
+ziele:
+  PC-01> ping 192.168.1.20 => Antwort von
+muster:
+  leitung PC-02 aktiv
+
+=== a02 | 1 | Leitung zu Drucker-01 unterbrochen
+auftrag: PC-01 erreicht Drucker-01 nicht. Finde die Ursache an der Verbindung und stelle sie her.
+hinweis: Zuerst die unterste Schicht: Ist das Kabel in Ordnung? Ein Ping kann nur ankommen, wenn die Leitung aktiv ist.
+grund: Die Fehlersuche beginnt unten. Ein unterbrochenes Kabel (Schicht 1) macht jede Adresseinstellung wirkungslos. Erst wenn die Leitung steht, lohnt der Blick auf IP und Dienste.
+netz: buero
+stoerung:
+  leitung Drucker-01 unterbrochen
+ziele:
+  PC-01> ping 192.168.1.50 => Antwort von
+muster:
+  leitung Drucker-01 aktiv
+
+=== a03 | 1 | Leitung zu SRV-01 unterbrochen
+auftrag: PC-02 erreicht SRV-01 nicht. Finde die Ursache an der Verbindung und stelle sie her.
+hinweis: Zuerst die unterste Schicht: Ist das Kabel in Ordnung? Ein Ping kann nur ankommen, wenn die Leitung aktiv ist.
+grund: Die Fehlersuche beginnt unten. Ein unterbrochenes Kabel (Schicht 1) macht jede Adresseinstellung wirkungslos. Erst wenn die Leitung steht, lohnt der Blick auf IP und Dienste.
+netz: buero
+stoerung:
+  leitung SRV-01 unterbrochen
+ziele:
+  PC-02> ping 192.168.1.5 => Antwort von
+muster:
+  leitung SRV-01 aktiv
+
+=== a04 | 1 | Leitung zu PC-01 unterbrochen
+auftrag: PC-03 erreicht PC-01 nicht. Finde die Ursache an der Verbindung und stelle sie her.
+hinweis: Zuerst die unterste Schicht: Ist das Kabel in Ordnung? Ein Ping kann nur ankommen, wenn die Leitung aktiv ist.
+grund: Die Fehlersuche beginnt unten. Ein unterbrochenes Kabel (Schicht 1) macht jede Adresseinstellung wirkungslos. Erst wenn die Leitung steht, lohnt der Blick auf IP und Dienste.
+netz: flach
+stoerung:
+  leitung PC-01 unterbrochen
+ziele:
+  PC-03> ping 192.168.1.10 => Antwort von
+muster:
+  leitung PC-01 aktiv
+
+=== a05 | 1 | PC-02 im falschen Netz
+auftrag: PC-02 bekam eine Adresse aus einem anderen Netz. PC-01 erreicht ihn deshalb nicht. Setze die richtige Adresse (192.168.1.20/24).
+hinweis: Vergleiche den Netzanteil der beiden Adressen mit der Maske. Nur Geräte im selben Netz sprechen sich ohne Router an.
+grund: Ohne Router erreichen sich nur Geräte im selben IP-Netz. Ein falscher Netzanteil führt dazu, dass das Paket an das Standardgateway geht, das hier fehlt, und verworfen wird.
+netz: zwei-pcs
+stoerung:
+  ip PC-02 192.168.2.20/24
+ziele:
+  PC-01> ping 192.168.1.20 => Antwort von
+muster:
+  ip PC-02 192.168.1.20/24
+
+=== a06 | 1 | SRV-01 im falschen Netz
+auftrag: SRV-01 bekam eine Adresse aus einem anderen Netz. PC-01 erreicht ihn deshalb nicht. Setze die richtige Adresse (192.168.1.5/24).
+hinweis: Vergleiche den Netzanteil der beiden Adressen mit der Maske. Nur Geräte im selben Netz sprechen sich ohne Router an.
+grund: Ohne Router erreichen sich nur Geräte im selben IP-Netz. Ein falscher Netzanteil führt dazu, dass das Paket an das Standardgateway geht, das hier fehlt, und verworfen wird.
+netz: buero
+stoerung:
+  ip SRV-01 192.168.5.5/24
+ziele:
+  PC-01> ping 192.168.1.5 => Antwort von
+muster:
+  ip SRV-01 192.168.1.5/24
+
+=== a07 | 1 | Drucker-01 im falschen Netz
+auftrag: Drucker-01 bekam eine Adresse aus einem anderen Netz. PC-02 erreicht ihn deshalb nicht. Setze die richtige Adresse (192.168.1.50/24).
+hinweis: Vergleiche den Netzanteil der beiden Adressen mit der Maske. Nur Geräte im selben Netz sprechen sich ohne Router an.
+grund: Ohne Router erreichen sich nur Geräte im selben IP-Netz. Ein falscher Netzanteil führt dazu, dass das Paket an das Standardgateway geht, das hier fehlt, und verworfen wird.
+netz: buero
+stoerung:
+  ip Drucker-01 10.0.0.50/24
+ziele:
+  PC-02> ping 192.168.1.50 => Antwort von
+muster:
+  ip Drucker-01 192.168.1.50/24
+
+=== a08 | 1 | PC-04 im falschen Netz
+auftrag: PC-04 bekam eine Adresse aus einem anderen Netz. PC-01 erreicht ihn deshalb nicht. Setze die richtige Adresse (192.168.1.21/24).
+hinweis: Vergleiche den Netzanteil der beiden Adressen mit der Maske. Nur Geräte im selben Netz sprechen sich ohne Router an.
+grund: Ohne Router erreichen sich nur Geräte im selben IP-Netz. Ein falscher Netzanteil führt dazu, dass das Paket an das Standardgateway geht, das hier fehlt, und verworfen wird.
+netz: flach
+stoerung:
+  ip PC-04 192.168.100.21/24
+ziele:
+  PC-01> ping 192.168.1.21 => Antwort von
+muster:
+  ip PC-04 192.168.1.21/24
+
+=== a09 | 1 | Doppelte Adresse 192.168.1.10
+auftrag: PC-02 hat dieselbe IPv4-Adresse wie PC-01. Gib PC-02 wieder seine eigene Adresse (192.168.1.20/24), ohne PC-01 zu ändern.
+hinweis: Jede Adresse darf im Netz nur einmal vorkommen. Die Fehlermeldung von ping zeigt den Konflikt.
+grund: Zwei Geräte mit derselben Adresse stören sich gegenseitig: Das ARP wird mehrdeutig, Antworten landen beim falschen Gerät. In echten Netzen meldet Windows einen Adresskonflikt.
+netz: zwei-pcs
+stoerung:
+  ip PC-02 192.168.1.10/24
+ziele:
+  PC-01> ping 192.168.1.20 => Antwort von
+halten:
+  kein-konflikt
+muster:
+  ip PC-02 192.168.1.20/24
+
+=== a10 | 1 | Doppelte Adresse 192.168.1.10
+auftrag: PC-02 hat dieselbe IPv4-Adresse wie PC-01. Gib PC-02 wieder seine eigene Adresse (192.168.1.11/24), ohne PC-01 zu ändern.
+hinweis: Jede Adresse darf im Netz nur einmal vorkommen. Die Fehlermeldung von ping zeigt den Konflikt.
+grund: Zwei Geräte mit derselben Adresse stören sich gegenseitig: Das ARP wird mehrdeutig, Antworten landen beim falschen Gerät. In echten Netzen meldet Windows einen Adresskonflikt.
+netz: buero
+stoerung:
+  ip PC-02 192.168.1.10/24
+ziele:
+  PC-01> ping 192.168.1.11 => Antwort von
+halten:
+  kein-konflikt
+muster:
+  ip PC-02 192.168.1.11/24
+
+=== a11 | 1 | Doppelte Adresse 192.168.1.11
+auftrag: PC-04 hat dieselbe IPv4-Adresse wie PC-03. Gib PC-04 wieder seine eigene Adresse (192.168.1.21/24), ohne PC-03 zu ändern.
+hinweis: Jede Adresse darf im Netz nur einmal vorkommen. Die Fehlermeldung von ping zeigt den Konflikt.
+grund: Zwei Geräte mit derselben Adresse stören sich gegenseitig: Das ARP wird mehrdeutig, Antworten landen beim falschen Gerät. In echten Netzen meldet Windows einen Adresskonflikt.
+netz: flach
+stoerung:
+  ip PC-04 192.168.1.11/24
+ziele:
+  PC-03> ping 192.168.1.21 => Antwort von
+halten:
+  kein-konflikt
+muster:
+  ip PC-04 192.168.1.21/24
+
+=== a12 | 1 | Switchport Fa0/2 abgeschaltet
+auftrag: PC-01 erreicht PC-02 nicht. Das Kabel ist in Ordnung. Finde heraus, was am Switch nicht stimmt.
+hinweis: Ein Anschluss kann administrativ abgeschaltet sein, obwohl das Kabel steckt. Prüfe die Ports am Switch.
+grund: Ein Port, der per Konfiguration aus ist, verhält sich wie ein gezogenes Kabel. Die Lampe am Gerät sieht trotzdem unauffällig aus. Der Blick in die Portliste des Switches spart Zeit.
+netz: zwei-pcs
+stoerung:
+  port Switch-01 Fa0/2 aus
+ziele:
+  PC-01> ping 192.168.1.20 => Antwort von
+muster:
+  port Switch-01 Fa0/2 an
+
+=== a13 | 1 | Switchport Fa0/4 abgeschaltet
+auftrag: PC-01 erreicht SRV-01 nicht. Das Kabel ist in Ordnung. Finde heraus, was am Switch nicht stimmt.
+hinweis: Ein Anschluss kann administrativ abgeschaltet sein, obwohl das Kabel steckt. Prüfe die Ports am Switch.
+grund: Ein Port, der per Konfiguration aus ist, verhält sich wie ein gezogenes Kabel. Die Lampe am Gerät sieht trotzdem unauffällig aus. Der Blick in die Portliste des Switches spart Zeit.
+netz: buero
+stoerung:
+  port Switch-01 Fa0/4 aus
+ziele:
+  PC-01> ping 192.168.1.5 => Antwort von
+muster:
+  port Switch-01 Fa0/4 an
+
+=== a14 | 1 | Switchport Fa0/3 abgeschaltet
+auftrag: PC-02 erreicht Drucker-01 nicht. Das Kabel ist in Ordnung. Finde heraus, was am Switch nicht stimmt.
+hinweis: Ein Anschluss kann administrativ abgeschaltet sein, obwohl das Kabel steckt. Prüfe die Ports am Switch.
+grund: Ein Port, der per Konfiguration aus ist, verhält sich wie ein gezogenes Kabel. Die Lampe am Gerät sieht trotzdem unauffällig aus. Der Blick in die Portliste des Switches spart Zeit.
+netz: buero
+stoerung:
+  port Switch-01 Fa0/3 aus
+ziele:
+  PC-02> ping 192.168.1.50 => Antwort von
+muster:
+  port Switch-01 Fa0/3 an
+
+=== a15 | 1 | Switchport Fa0/2 abgeschaltet
+auftrag: PC-01 erreicht PC-02 nicht. Das Kabel ist in Ordnung. Finde heraus, was am Switch nicht stimmt.
+hinweis: Ein Anschluss kann administrativ abgeschaltet sein, obwohl das Kabel steckt. Prüfe die Ports am Switch.
+grund: Ein Port, der per Konfiguration aus ist, verhält sich wie ein gezogenes Kabel. Die Lampe am Gerät sieht trotzdem unauffällig aus. Der Blick in die Portliste des Switches spart Zeit.
+netz: flach
+stoerung:
+  port Switch-01 Fa0/2 aus
+ziele:
+  PC-01> ping 192.168.1.20 => Antwort von
+muster:
+  port Switch-01 Fa0/2 an
+
+=== a16 | 1 | Falsche Maske am Server
+auftrag: SRV-01 hat Adresse 192.168.1.5, aber die Maske /30. PC-01 (192.168.1.10) liegt dadurch aus Sicht des Servers in einem anderen Netz. Korrigiere die Maske auf /24.
+hinweis: Die Maske legt fest, welcher Teil der Adresse das Netz ist. Bei /30 sind nur vier Adressen ein Netz.
+grund: Jedes Gerät entscheidet mit der eigenen Maske, ob ein Ziel lokal liegt. SRV-01 sieht PC-01 mit /30 außerhalb und schickt die Antwort an ein nicht vorhandenes Gateway.
+netz: buero
+stoerung:
+  ip SRV-01 192.168.1.5/30
+ziele:
+  PC-01> ping 192.168.1.5 => Antwort von
+  SRV-01> ping 192.168.1.10 => Antwort von
+muster:
+  ip SRV-01 192.168.1.5/24
+
+=== a17 | 2 | Gateway: fehlt an PC-01
+auftrag: PC-01 (192.168.10.10) und SRV-01 (192.168.20.10) liegen in getrennten Netzen mit Router-01 dazwischen. Die Verbindung klappt nicht. PC-01 hat kein Standardgateway. Behebe es.
+hinweis: Ein Gerät schickt Pakete für fremde Netze an sein Standardgateway. Das Gateway muss im eigenen Netz liegen und der Router-Anschluss sein.
+grund: Das Standardgateway ist die einzige Tür in andere Netze. Fehlt es oder liegt es nicht im eigenen Netz, kommen Pakete nie beim Router an. Hin- und Rückweg brauchen beide ein richtiges Gateway.
+netz: zwei-netze
+stoerung:
+  gateway PC-01 keines
+ziele:
+  PC-01> ping 192.168.20.10 => Antwort von
+halten:
+  getrennt PC-01 SRV-01
+muster:
+  gateway PC-01 192.168.10.1
+
+=== a18 | 2 | Gateway: fehlt an SRV-01
+auftrag: PC-01 (192.168.10.10) und SRV-01 (192.168.20.10) liegen in getrennten Netzen mit Router-01 dazwischen. Die Verbindung klappt nicht. SRV-01 hat kein Standardgateway, deshalb kommt die Antwort nicht zurück. Behebe es.
+hinweis: Ein Gerät schickt Pakete für fremde Netze an sein Standardgateway. Das Gateway muss im eigenen Netz liegen und der Router-Anschluss sein.
+grund: Das Standardgateway ist die einzige Tür in andere Netze. Fehlt es oder liegt es nicht im eigenen Netz, kommen Pakete nie beim Router an. Hin- und Rückweg brauchen beide ein richtiges Gateway.
+netz: zwei-netze
+stoerung:
+  gateway SRV-01 keines
+ziele:
+  SRV-01> ping 192.168.10.10 => Antwort von
+halten:
+  getrennt PC-01 SRV-01
+muster:
+  gateway SRV-01 192.168.20.1
+
+=== a19 | 2 | Gateway: falsch an PC-01
+auftrag: PC-01 (192.168.10.10) und SRV-01 (192.168.20.10) liegen in getrennten Netzen mit Router-01 dazwischen. Die Verbindung klappt nicht. PC-01 zeigt auf ein Gateway, das nicht existiert. Behebe es.
+hinweis: Ein Gerät schickt Pakete für fremde Netze an sein Standardgateway. Das Gateway muss im eigenen Netz liegen und der Router-Anschluss sein.
+grund: Das Standardgateway ist die einzige Tür in andere Netze. Fehlt es oder liegt es nicht im eigenen Netz, kommen Pakete nie beim Router an. Hin- und Rückweg brauchen beide ein richtiges Gateway.
+netz: zwei-netze
+stoerung:
+  gateway PC-01 192.168.10.254
+ziele:
+  PC-01> ping 192.168.20.10 => Antwort von
+halten:
+  getrennt PC-01 SRV-01
+muster:
+  gateway PC-01 192.168.10.1
+
+=== a20 | 2 | Gateway: falsch an SRV-01
+auftrag: PC-01 (192.168.10.10) und SRV-01 (192.168.20.10) liegen in getrennten Netzen mit Router-01 dazwischen. Die Verbindung klappt nicht. SRV-01 trägt das Gateway des falschen Netzes ein. Behebe es.
+hinweis: Ein Gerät schickt Pakete für fremde Netze an sein Standardgateway. Das Gateway muss im eigenen Netz liegen und der Router-Anschluss sein.
+grund: Das Standardgateway ist die einzige Tür in andere Netze. Fehlt es oder liegt es nicht im eigenen Netz, kommen Pakete nie beim Router an. Hin- und Rückweg brauchen beide ein richtiges Gateway.
+netz: zwei-netze
+stoerung:
+  gateway SRV-01 192.168.10.1
+ziele:
+  SRV-01> ping 192.168.10.10 => Antwort von
+halten:
+  getrennt PC-01 SRV-01
+muster:
+  gateway SRV-01 192.168.20.1
+
+=== a21 | 2 | Neues Gerät PC-02 kommt nicht aus seinem Netz
+auftrag: PC-02 wurde neu angeschlossen und erreicht 192.168.20.11 im anderen Netz nicht. Die Adresse ist richtig. Finde den Fehler und behebe ihn.
+hinweis: Die Adresse stimmt. Was braucht ein Gerät, um in ein anderes Netz zu senden?
+grund: Bei einem neuen Gerät fehlt am häufigsten das Standardgateway oder es gehört zum falschen Netz. Der Router antwortet nur auf Pakete, die seinen Anschluss im selben Netz erreichen.
+netz: zwei-netze-gross
+stoerung:
+  gateway PC-02 keines
+ziele:
+  PC-02> ping 192.168.20.11 => Antwort von
+muster:
+  gateway PC-02 192.168.10.1
+
+=== a22 | 2 | Neues Gerät PC-03 kommt nicht aus seinem Netz
+auftrag: PC-03 wurde neu angeschlossen und erreicht 192.168.10.11 im anderen Netz nicht. Die Adresse ist richtig. Finde den Fehler und behebe ihn.
+hinweis: Die Adresse stimmt. Was braucht ein Gerät, um in ein anderes Netz zu senden?
+grund: Bei einem neuen Gerät fehlt am häufigsten das Standardgateway oder es gehört zum falschen Netz. Der Router antwortet nur auf Pakete, die seinen Anschluss im selben Netz erreichen.
+netz: zwei-netze-gross
+stoerung:
+  gateway PC-03 keines
+ziele:
+  PC-03> ping 192.168.10.11 => Antwort von
+muster:
+  gateway PC-03 192.168.20.1
+
+=== a23 | 2 | Neues Gerät PC-02 kommt nicht aus seinem Netz
+auftrag: PC-02 wurde neu angeschlossen und erreicht 192.168.20.10 im anderen Netz nicht. Die Adresse ist richtig. Finde den Fehler und behebe ihn.
+hinweis: Die Adresse stimmt. Was braucht ein Gerät, um in ein anderes Netz zu senden?
+grund: Bei einem neuen Gerät fehlt am häufigsten das Standardgateway oder es gehört zum falschen Netz. Der Router antwortet nur auf Pakete, die seinen Anschluss im selben Netz erreichen.
+netz: zwei-netze-gross
+stoerung:
+  gateway PC-02 192.168.20.1
+ziele:
+  PC-02> ping 192.168.20.10 => Antwort von
+muster:
+  gateway PC-02 192.168.10.1
+
+=== a24 | 2 | Neues Gerät PC-03 kommt nicht aus seinem Netz
+auftrag: PC-03 wurde neu angeschlossen und erreicht 192.168.10.10 im anderen Netz nicht. Die Adresse ist richtig. Finde den Fehler und behebe ihn.
+hinweis: Die Adresse stimmt. Was braucht ein Gerät, um in ein anderes Netz zu senden?
+grund: Bei einem neuen Gerät fehlt am häufigsten das Standardgateway oder es gehört zum falschen Netz. Der Router antwortet nur auf Pakete, die seinen Anschluss im selben Netz erreichen.
+netz: zwei-netze-gross
+stoerung:
+  gateway PC-03 192.168.10.1
+ziele:
+  PC-03> ping 192.168.10.10 => Antwort von
+muster:
+  gateway PC-03 192.168.20.1
+
+=== a25 | 2 | PC-01 im falschen VLAN
+auftrag: Auf dem Switch sind zwei VLANs eingerichtet: 10 für die Verwaltung (192.168.10.x) und 20 für die Technik (192.168.20.x). PC-01 erreicht seinen Kollegen im selben IP-Netz nicht. Behebe es am Switch.
+hinweis: Geräte in verschiedenen VLANs sehen sich nicht, auch wenn die IP-Adressen passen. Prüfe, welcher Port welchem VLAN zugeordnet ist.
+grund: Ein VLAN trennt das Netz auf Schicht 2. Der Port eines Geräts muss im VLAN liegen, zu dem seine Adresse passt. Sonst erreicht der Broadcast des ARP den Partner nie.
+netz: vlan-buero
+stoerung:
+  vlan Switch-01 Fa0/1 20
+ziele:
+  PC-01> ping 192.168.10.11 => Antwort von
+muster:
+  vlan Switch-01 Fa0/1 10
+
+=== a26 | 2 | PC-03 im falschen VLAN
+auftrag: Auf dem Switch sind zwei VLANs eingerichtet: 10 für die Verwaltung (192.168.10.x) und 20 für die Technik (192.168.20.x). PC-03 erreicht seinen Kollegen im selben IP-Netz nicht. Behebe es am Switch.
+hinweis: Geräte in verschiedenen VLANs sehen sich nicht, auch wenn die IP-Adressen passen. Prüfe, welcher Port welchem VLAN zugeordnet ist.
+grund: Ein VLAN trennt das Netz auf Schicht 2. Der Port eines Geräts muss im VLAN liegen, zu dem seine Adresse passt. Sonst erreicht der Broadcast des ARP den Partner nie.
+netz: vlan-buero
+stoerung:
+  vlan Switch-01 Fa0/3 20
+ziele:
+  PC-03> ping 192.168.10.10 => Antwort von
+muster:
+  vlan Switch-01 Fa0/3 10
+
+=== a27 | 2 | PC-02 im falschen VLAN
+auftrag: Auf dem Switch sind zwei VLANs eingerichtet: 10 für die Verwaltung (192.168.10.x) und 20 für die Technik (192.168.20.x). PC-02 erreicht seinen Kollegen im selben IP-Netz nicht. Behebe es am Switch.
+hinweis: Geräte in verschiedenen VLANs sehen sich nicht, auch wenn die IP-Adressen passen. Prüfe, welcher Port welchem VLAN zugeordnet ist.
+grund: Ein VLAN trennt das Netz auf Schicht 2. Der Port eines Geräts muss im VLAN liegen, zu dem seine Adresse passt. Sonst erreicht der Broadcast des ARP den Partner nie.
+netz: vlan-buero
+stoerung:
+  vlan Switch-01 Fa0/2 10
+ziele:
+  PC-02> ping 192.168.20.11 => Antwort von
+muster:
+  vlan Switch-01 Fa0/2 20
+
+=== a28 | 2 | PC-04 im falschen VLAN
+auftrag: Auf dem Switch sind zwei VLANs eingerichtet: 10 für die Verwaltung (192.168.10.x) und 20 für die Technik (192.168.20.x). PC-04 erreicht seinen Kollegen im selben IP-Netz nicht. Behebe es am Switch.
+hinweis: Geräte in verschiedenen VLANs sehen sich nicht, auch wenn die IP-Adressen passen. Prüfe, welcher Port welchem VLAN zugeordnet ist.
+grund: Ein VLAN trennt das Netz auf Schicht 2. Der Port eines Geräts muss im VLAN liegen, zu dem seine Adresse passt. Sonst erreicht der Broadcast des ARP den Partner nie.
+netz: vlan-buero
+stoerung:
+  vlan Switch-01 Fa0/4 10
+ziele:
+  PC-04> ping 192.168.20.10 => Antwort von
+muster:
+  vlan Switch-01 Fa0/4 20
+
+=== a29 | 2 | Trunk lässt VLAN 20 nicht durch
+auftrag: Zwei Switches sind über einen Trunk verbunden und tragen VLAN 10 und 20. PC-02 erreicht 192.168.20.11 auf dem anderen Switch nicht. Behebe die Konfiguration der Verbindung.
+hinweis: Ein Trunk transportiert mehrere VLANs auf einem Kabel. Beide Enden müssen Trunk sein und die benötigten VLANs erlauben.
+grund: Ein Access-Port gehört zu genau einem VLAN. Erst ein Trunk mit der passenden Liste erlaubter VLANs trägt den getaggten Verkehr über das Kabel. Beide Seiten müssen übereinstimmen.
+netz: vlan-trunk
+stoerung:
+  trunk Switch-01 Fa0/8 10
+ziele:
+  PC-02> ping 192.168.20.11 => Antwort von
+muster:
+  trunk Switch-01 Fa0/8 10,20
+
+=== a30 | 2 | Trunk lässt VLAN 10 nicht durch
+auftrag: Zwei Switches sind über einen Trunk verbunden und tragen VLAN 10 und 20. PC-01 erreicht 192.168.10.11 auf dem anderen Switch nicht. Behebe die Konfiguration der Verbindung.
+hinweis: Ein Trunk transportiert mehrere VLANs auf einem Kabel. Beide Enden müssen Trunk sein und die benötigten VLANs erlauben.
+grund: Ein Access-Port gehört zu genau einem VLAN. Erst ein Trunk mit der passenden Liste erlaubter VLANs trägt den getaggten Verkehr über das Kabel. Beide Seiten müssen übereinstimmen.
+netz: vlan-trunk
+stoerung:
+  trunk Switch-02 Fa0/8 20
+ziele:
+  PC-01> ping 192.168.10.11 => Antwort von
+muster:
+  trunk Switch-02 Fa0/8 10,20
+
+=== a31 | 2 | Verbindung der Switches ist kein Trunk
+auftrag: Zwei Switches sind über einen Trunk verbunden und tragen VLAN 10 und 20. PC-01 erreicht 192.168.10.11 auf dem anderen Switch nicht. Behebe die Konfiguration der Verbindung.
+hinweis: Ein Trunk transportiert mehrere VLANs auf einem Kabel. Beide Enden müssen Trunk sein und die benötigten VLANs erlauben.
+grund: Ein Access-Port gehört zu genau einem VLAN. Erst ein Trunk mit der passenden Liste erlaubter VLANs trägt den getaggten Verkehr über das Kabel. Beide Seiten müssen übereinstimmen.
+netz: vlan-trunk
+stoerung:
+  vlan Switch-01 Fa0/8 1
+ziele:
+  PC-01> ping 192.168.10.11 => Antwort von
+muster:
+  trunk Switch-01 Fa0/8 10,20
+
+=== a32 | 2 | Gegenseite ist kein Trunk
+auftrag: Zwei Switches sind über einen Trunk verbunden und tragen VLAN 10 und 20. PC-04 erreicht 192.168.20.10 auf dem anderen Switch nicht. Behebe die Konfiguration der Verbindung.
+hinweis: Ein Trunk transportiert mehrere VLANs auf einem Kabel. Beide Enden müssen Trunk sein und die benötigten VLANs erlauben.
+grund: Ein Access-Port gehört zu genau einem VLAN. Erst ein Trunk mit der passenden Liste erlaubter VLANs trägt den getaggten Verkehr über das Kabel. Beide Seiten müssen übereinstimmen.
+netz: vlan-trunk
+stoerung:
+  vlan Switch-02 Fa0/8 1
+ziele:
+  PC-04> ping 192.168.20.10 => Antwort von
+muster:
+  trunk Switch-02 Fa0/8 10,20
+
+=== a33 | 2 | DHCP-Server vergibt nichts
+auftrag: PC-01 bekommt per DHCP keine Adresse. Der Dienst auf SRV-01 wurde abgeschaltet. Richte den Bereich 192.168.1.100 bis .120 (/24, Gateway 192.168.1.1, DNS 192.168.1.5) wieder ein.
+hinweis: Ein DHCP-Client fragt per Broadcast. Der Server muss im selben VLAN erreichbar sein und einen Bereich mit allen nötigen Angaben vergeben.
+grund: DHCP besteht aus Adresse, Maske, Gateway und DNS. Fehlt eines, funktioniert nur ein Teil. Der Server muss erreichbar sein, weil Broadcasts keine Router passieren.
+netz: dhcp-netz
+stoerung:
+  dhcp-pool SRV-01 aus
+ziele:
+  PC-01> ipconfig /renew => DHCP-Adresse 192.168.1.1
+muster:
+  dhcp-pool SRV-01 192.168.1.100 192.168.1.120 24 192.168.1.1 192.168.1.5
+
+=== a34 | 2 | DHCP ohne Gateway
+auftrag: Der Laptop bekommt eine Adresse, aber kein Standardgateway. Ergänze den Bereich so, dass auch das Gateway 192.168.1.1 verteilt wird.
+hinweis: Ein DHCP-Client fragt per Broadcast. Der Server muss im selben VLAN erreichbar sein und einen Bereich mit allen nötigen Angaben vergeben.
+grund: DHCP besteht aus Adresse, Maske, Gateway und DNS. Fehlt eines, funktioniert nur ein Teil. Der Server muss erreichbar sein, weil Broadcasts keine Router passieren.
+netz: dhcp-netz
+stoerung:
+  dhcp-pool SRV-01 192.168.1.100 192.168.1.120 24 - 192.168.1.5
+ziele:
+  Laptop-01> ipconfig /renew => Gateway 192.168.1.1
+muster:
+  dhcp-pool SRV-01 192.168.1.100 192.168.1.120 24 192.168.1.1 192.168.1.5
+
+=== a35 | 2 | DHCP ohne DNS-Server
+auftrag: Per DHCP kommt kein DNS-Server an. Ergänze den Bereich um den DNS-Server 192.168.1.5.
+hinweis: Ein DHCP-Client fragt per Broadcast. Der Server muss im selben VLAN erreichbar sein und einen Bereich mit allen nötigen Angaben vergeben.
+grund: DHCP besteht aus Adresse, Maske, Gateway und DNS. Fehlt eines, funktioniert nur ein Teil. Der Server muss erreichbar sein, weil Broadcasts keine Router passieren.
+netz: dhcp-netz
+stoerung:
+  dhcp-pool SRV-01 192.168.1.100 192.168.1.120 24 192.168.1.1 -
+ziele:
+  PC-01> ipconfig /renew => DHCP-Adresse
+  PC-01> ipconfig => DNS-Server: 192.168.1.5
+muster:
+  dhcp-pool SRV-01 192.168.1.100 192.168.1.120 24 192.168.1.1 192.168.1.5
+
+=== a36 | 2 | Feste Adresse statt DHCP
+auftrag: PC-01 steht auf einer festen Adresse, die dem Server gehört. Stelle ihn wieder auf DHCP um.
+hinweis: Ein DHCP-Client fragt per Broadcast. Der Server muss im selben VLAN erreichbar sein und einen Bereich mit allen nötigen Angaben vergeben.
+grund: DHCP besteht aus Adresse, Maske, Gateway und DNS. Fehlt eines, funktioniert nur ein Teil. Der Server muss erreichbar sein, weil Broadcasts keine Router passieren.
+netz: dhcp-netz
+stoerung:
+  ip PC-01 192.168.1.5/24
+ziele:
+  PC-01> ipconfig => Modus: DHCP
+muster:
+  dhcp-client PC-01
+
+=== a37 | 2 | DHCP-Server im falschen VLAN
+auftrag: Der DHCP-Server wurde in ein anderes VLAN gelegt. Die Clients bekommen deshalb nichts. Setze den Server-Port zurück.
+hinweis: Ein DHCP-Client fragt per Broadcast. Der Server muss im selben VLAN erreichbar sein und einen Bereich mit allen nötigen Angaben vergeben.
+grund: DHCP besteht aus Adresse, Maske, Gateway und DNS. Fehlt eines, funktioniert nur ein Teil. Der Server muss erreichbar sein, weil Broadcasts keine Router passieren.
+netz: dhcp-netz
+stoerung:
+  vlan Switch-01 Fa0/8 20
+ziele:
+  PC-01> ipconfig /renew => DHCP-Adresse
+muster:
+  vlan Switch-01 Fa0/8 1
+
+=== a38 | 2 | DHCP-Server nicht angeschlossen
+auftrag: Niemand bekommt eine Adresse. Suche den Fehler zwischen Client und Server.
+hinweis: Ein DHCP-Client fragt per Broadcast. Der Server muss im selben VLAN erreichbar sein und einen Bereich mit allen nötigen Angaben vergeben.
+grund: DHCP besteht aus Adresse, Maske, Gateway und DNS. Fehlt eines, funktioniert nur ein Teil. Der Server muss erreichbar sein, weil Broadcasts keine Router passieren.
+netz: dhcp-netz
+stoerung:
+  leitung SRV-01 unterbrochen
+ziele:
+  Laptop-01> ipconfig /renew => DHCP-Adresse
+muster:
+  leitung SRV-01 aktiv
+
+=== a39 | 2 | Adressbereich zu klein
+auftrag: Der Adressbereich des Servers ist zu knapp bemessen. Vergrößere ihn auf .100 bis .120.
+hinweis: Ein DHCP-Client fragt per Broadcast. Der Server muss im selben VLAN erreichbar sein und einen Bereich mit allen nötigen Angaben vergeben.
+grund: DHCP besteht aus Adresse, Maske, Gateway und DNS. Fehlt eines, funktioniert nur ein Teil. Der Server muss erreichbar sein, weil Broadcasts keine Router passieren.
+netz: dhcp-netz
+stoerung:
+  dhcp-pool SRV-01 192.168.1.100 192.168.1.100 24 192.168.1.1 192.168.1.5
+ziele:
+  PC-01> ipconfig /renew => DHCP-Adresse
+  Laptop-01> ipconfig /renew => DHCP-Adresse
+muster:
+  dhcp-pool SRV-01 192.168.1.100 192.168.1.120 24 192.168.1.1 192.168.1.5
+
+=== a40 | 2 | Name ohne Eintrag
+auftrag: www.firma.lan wird nicht aufgelöst. Der Eintrag auf dem DNS-Server fehlt. Lege ihn wieder an (192.168.20.10).
+hinweis: Trenne die Frage: Erreiche ich den DNS-Server? Löst er den Namen auf? Erreiche ich dann das Ziel? Prüfe in dieser Reihenfolge.
+grund: Namensauflösung braucht drei Dinge: einen eingetragenen DNS-Server am Client, einen erreichbaren Server mit dem Eintrag und ein Ziel, das den Dienst anbietet. nslookup trennt die erste Hälfte von der zweiten.
+netz: dns-netz
+stoerung:
+  dns-eintrag DNS-01 www.firma.lan weg
+ziele:
+  PC-01> nslookup www.firma.lan => 192.168.20.10
+muster:
+  dns-eintrag DNS-01 www.firma.lan 192.168.20.10
+
+=== a41 | 2 | Name zeigt auf die falsche Adresse
+auftrag: Der Name wird aufgelöst, aber die Adresse stimmt nicht. Der Webserver liegt auf 192.168.20.10. Korrigiere den Eintrag.
+hinweis: Trenne die Frage: Erreiche ich den DNS-Server? Löst er den Namen auf? Erreiche ich dann das Ziel? Prüfe in dieser Reihenfolge.
+grund: Namensauflösung braucht drei Dinge: einen eingetragenen DNS-Server am Client, einen erreichbaren Server mit dem Eintrag und ein Ziel, das den Dienst anbietet. nslookup trennt die erste Hälfte von der zweiten.
+netz: dns-netz
+stoerung:
+  dns-eintrag DNS-01 www.firma.lan 192.168.20.99
+ziele:
+  PC-01> nslookup www.firma.lan => 192.168.20.10
+  PC-01> telnet 192.168.20.10 80 => TCP-Verbindung steht
+muster:
+  dns-eintrag DNS-01 www.firma.lan 192.168.20.10
+
+=== a42 | 2 | Falscher DNS-Server am Client
+auftrag: PC-01 fragt einen DNS-Server, den es nicht gibt. Trage den richtigen DNS-Server 192.168.20.5 ein.
+hinweis: Trenne die Frage: Erreiche ich den DNS-Server? Löst er den Namen auf? Erreiche ich dann das Ziel? Prüfe in dieser Reihenfolge.
+grund: Namensauflösung braucht drei Dinge: einen eingetragenen DNS-Server am Client, einen erreichbaren Server mit dem Eintrag und ein Ziel, das den Dienst anbietet. nslookup trennt die erste Hälfte von der zweiten.
+netz: dns-netz
+stoerung:
+  dns PC-01 192.168.20.77
+ziele:
+  PC-01> nslookup www.firma.lan => 192.168.20.10
+muster:
+  dns PC-01 192.168.20.5
+
+=== a43 | 2 | Client ohne DNS-Server
+auftrag: PC-01 hat keinen DNS-Server eingetragen. Ergänze ihn.
+hinweis: Trenne die Frage: Erreiche ich den DNS-Server? Löst er den Namen auf? Erreiche ich dann das Ziel? Prüfe in dieser Reihenfolge.
+grund: Namensauflösung braucht drei Dinge: einen eingetragenen DNS-Server am Client, einen erreichbaren Server mit dem Eintrag und ein Ziel, das den Dienst anbietet. nslookup trennt die erste Hälfte von der zweiten.
+netz: dns-netz
+stoerung:
+  dns PC-01 keiner
+ziele:
+  PC-01> nslookup www.firma.lan => 192.168.20.10
+muster:
+  dns PC-01 192.168.20.5
+
+=== a44 | 2 | DNS-Server liegt hinter dem Router
+auftrag: Der DNS-Server steht im anderen Netz. Der Name wird nicht aufgelöst, obwohl der Eintrag stimmt. Prüfe den Weg zum DNS-Server.
+hinweis: Trenne die Frage: Erreiche ich den DNS-Server? Löst er den Namen auf? Erreiche ich dann das Ziel? Prüfe in dieser Reihenfolge.
+grund: Namensauflösung braucht drei Dinge: einen eingetragenen DNS-Server am Client, einen erreichbaren Server mit dem Eintrag und ein Ziel, das den Dienst anbietet. nslookup trennt die erste Hälfte von der zweiten.
+netz: dns-netz
+stoerung:
+  gateway PC-01 keines
+ziele:
+  PC-01> nslookup www.firma.lan => 192.168.20.10
+muster:
+  gateway PC-01 192.168.10.1
+
+=== a45 | 2 | Name löst auf, Webseite lädt nicht
+auftrag: Der Name wird richtig aufgelöst, aber die Seite öffnet sich nicht. Finde die Ursache am Zielserver.
+hinweis: Trenne die Frage: Erreiche ich den DNS-Server? Löst er den Namen auf? Erreiche ich dann das Ziel? Prüfe in dieser Reihenfolge.
+grund: Namensauflösung braucht drei Dinge: einen eingetragenen DNS-Server am Client, einen erreichbaren Server mit dem Eintrag und ein Ziel, das den Dienst anbietet. nslookup trennt die erste Hälfte von der zweiten.
+netz: dns-netz
+stoerung:
+  dienst WEB-01 http aus
+ziele:
+  PC-01> nslookup www.firma.lan => 192.168.20.10
+  PC-01> telnet 192.168.20.10 80 => TCP-Verbindung steht
+muster:
+  dienst WEB-01 http an
+
+=== a46 | 2 | Zwei DNS-Fehler hintereinander
+auftrag: Der Name wird nicht aufgelöst. Es sind zwei Dinge falsch, eines am Client und eines am Server. Behebe beide.
+hinweis: Trenne die Frage: Erreiche ich den DNS-Server? Löst er den Namen auf? Erreiche ich dann das Ziel? Prüfe in dieser Reihenfolge.
+grund: Namensauflösung braucht drei Dinge: einen eingetragenen DNS-Server am Client, einen erreichbaren Server mit dem Eintrag und ein Ziel, das den Dienst anbietet. nslookup trennt die erste Hälfte von der zweiten.
+netz: dns-netz
+stoerung:
+  dns-eintrag DNS-01 www.firma.lan weg
+  dns PC-01 192.168.20.77
+ziele:
+  PC-01> nslookup www.firma.lan => 192.168.20.10
+muster:
+  dns-eintrag DNS-01 www.firma.lan 192.168.20.10
+  dns PC-01 192.168.20.5
+
+=== a47 | 2 | Webserver antwortet nicht
+auftrag: Der Ping zu 192.168.1.5 klappt, aber der Dienst auf Port 80 antwortet nicht. Schalte ihn am Zielgerät ein.
+hinweis: Ein Ping beweist nur, dass das Gerät erreichbar ist. Ein Dienst ist ein eigenes Programm, das lauscht.
+grund: Erreichbarkeit (Schicht 3) und Dienst (Schicht 4 bis 7) sind getrennte Fragen. Ein erfolgreicher Ping bedeutet nicht, dass die Webseite funktioniert.
+netz: buero
+stoerung:
+  dienst SRV-01 http aus
+ziele:
+  PC-01> ping 192.168.1.5 => Antwort von
+  PC-01> telnet 192.168.1.5 80 => TCP-Verbindung steht
+muster:
+  dienst SRV-01 http an
+
+=== a48 | 2 | Drucker-Weboberfläche aus
+auftrag: Der Ping zu 192.168.1.50 klappt, aber der Dienst auf Port 80 antwortet nicht. Schalte ihn am Zielgerät ein.
+hinweis: Ein Ping beweist nur, dass das Gerät erreichbar ist. Ein Dienst ist ein eigenes Programm, das lauscht.
+grund: Erreichbarkeit (Schicht 3) und Dienst (Schicht 4 bis 7) sind getrennte Fragen. Ein erfolgreicher Ping bedeutet nicht, dass die Webseite funktioniert.
+netz: buero
+stoerung:
+  dienst Drucker-01 http aus
+ziele:
+  PC-02> ping 192.168.1.50 => Antwort von
+  PC-02> telnet 192.168.1.50 80 => TCP-Verbindung steht
+muster:
+  dienst Drucker-01 http an
+
+=== a49 | 2 | Dienst am Server abgeschaltet
+auftrag: Der Ping zu 192.168.20.10 klappt, aber der Dienst auf Port 80 antwortet nicht. Schalte ihn am Zielgerät ein.
+hinweis: Ein Ping beweist nur, dass das Gerät erreichbar ist. Ein Dienst ist ein eigenes Programm, das lauscht.
+grund: Erreichbarkeit (Schicht 3) und Dienst (Schicht 4 bis 7) sind getrennte Fragen. Ein erfolgreicher Ping bedeutet nicht, dass die Webseite funktioniert.
+netz: zwei-netze
+stoerung:
+  dienst SRV-01 http aus
+ziele:
+  PC-01> ping 192.168.20.10 => Antwort von
+  PC-01> telnet 192.168.20.10 80 => TCP-Verbindung steht
+muster:
+  dienst SRV-01 http an
+
+=== a50 | 2 | Maske zu groß am Client
+auftrag: PC-02 hat die Maske /16. Er hält 192.168.20.11 für lokal und fragt per ARP statt das Gateway zu benutzen.
+hinweis: Rechne das Netz mit der Maske aus: Welche Adressen gehören zum selben Netz wie das Gerät?
+grund: Die Maske gehört zur Adresse. Eine zu große Maske hält fremde Ziele für lokal und sendet ARP, eine zu kleine verlegt lokale Ziele ins Nirgendwo. Beide Fehler zeigen sich erst im Zusammenspiel zweier Geräte.
+netz: zwei-netze-gross
+stoerung:
+  ip PC-02 192.168.10.11/16
+ziele:
+  PC-02> ping 192.168.20.11 => Antwort von
+muster:
+  ip PC-02 192.168.10.11/24
+
+=== a51 | 2 | Maske zu groß auf der Serverseite
+auftrag: PC-03 hat die Maske /16 und hält das andere Netz für lokal.
+hinweis: Rechne das Netz mit der Maske aus: Welche Adressen gehören zum selben Netz wie das Gerät?
+grund: Die Maske gehört zur Adresse. Eine zu große Maske hält fremde Ziele für lokal und sendet ARP, eine zu kleine verlegt lokale Ziele ins Nirgendwo. Beide Fehler zeigen sich erst im Zusammenspiel zweier Geräte.
+netz: zwei-netze-gross
+stoerung:
+  ip PC-03 192.168.20.11/16
+ziele:
+  PC-03> ping 192.168.10.11 => Antwort von
+muster:
+  ip PC-03 192.168.20.11/24
+
+=== a52 | 2 | Maske /29 trennt den Server ab
+auftrag: PC-01 hat die Maske /29 und sieht dadurch nur 192.168.1.8 bis .15 als lokal. Der Server liegt im selben /24. Finde die Ursache und korrigiere die Maske.
+hinweis: Rechne das Netz mit der Maske aus: Welche Adressen gehören zum selben Netz wie das Gerät?
+grund: Die Maske gehört zur Adresse. Eine zu große Maske hält fremde Ziele für lokal und sendet ARP, eine zu kleine verlegt lokale Ziele ins Nirgendwo. Beide Fehler zeigen sich erst im Zusammenspiel zweier Geräte.
+netz: buero
+stoerung:
+  ip PC-01 192.168.1.10/29
+ziele:
+  PC-01> ping 192.168.1.5 => Antwort von
+muster:
+  ip PC-01 192.168.1.10/24
+
+=== a53 | 2 | Server mit /29
+auftrag: Der Server hat eine zu kleine Maske. Prüfe beide Richtungen.
+hinweis: Rechne das Netz mit der Maske aus: Welche Adressen gehören zum selben Netz wie das Gerät?
+grund: Die Maske gehört zur Adresse. Eine zu große Maske hält fremde Ziele für lokal und sendet ARP, eine zu kleine verlegt lokale Ziele ins Nirgendwo. Beide Fehler zeigen sich erst im Zusammenspiel zweier Geräte.
+netz: buero
+stoerung:
+  ip SRV-01 192.168.1.5/29
+ziele:
+  PC-02> ping 192.168.1.5 => Antwort von
+muster:
+  ip SRV-01 192.168.1.5/24
+
+=== a54 | 3 | Route zum Servernetz fehlt
+auftrag: Router-01 kennt den Weg zu 192.168.30.0/24 nicht mehr. PC-01 erreicht SRV-01 nicht.
+hinweis: Folge dem Weg Hop für Hop mit tracert. Dort, wo er abbricht, liegt die Ursache. Prüfe danach den Rückweg.
+grund: Bei mehreren Routern braucht jeder Router für jedes entfernte Netz eine Route, und zwar in beide Richtungen: Ein Paket kommt nur dann zurück, wenn auch die Gegenseite den Weg kennt.
+netz: drei-netze
+stoerung:
+  route Router-01 weg 192.168.30.0/24
+ziele:
+  PC-01> ping 192.168.30.10 => Antwort von
+  SRV-01> ping 192.168.10.10 => Antwort von
+halten:
+  getrennt PC-01 SRV-01
+muster:
+  route Router-01 192.168.30.0/24 10.0.0.2
+
+=== a55 | 3 | Rückroute fehlt
+auftrag: Das Paket erreicht SRV-01, die Antwort kommt nicht zurück. Finde den Router, dem die Rückroute fehlt.
+hinweis: Folge dem Weg Hop für Hop mit tracert. Dort, wo er abbricht, liegt die Ursache. Prüfe danach den Rückweg.
+grund: Bei mehreren Routern braucht jeder Router für jedes entfernte Netz eine Route, und zwar in beide Richtungen: Ein Paket kommt nur dann zurück, wenn auch die Gegenseite den Weg kennt.
+netz: drei-netze
+stoerung:
+  route Router-02 weg 192.168.10.0/24
+ziele:
+  PC-01> ping 192.168.30.10 => Antwort von
+  SRV-01> ping 192.168.10.10 => Antwort von
+halten:
+  getrennt PC-01 SRV-01
+muster:
+  route Router-02 192.168.10.0/24 10.0.0.1
+
+=== a56 | 3 | Falscher nächster Hop
+auftrag: Router-01 schickt Pakete für das Servernetz an einen Hop, den es nicht gibt. Korrigiere die Route.
+hinweis: Folge dem Weg Hop für Hop mit tracert. Dort, wo er abbricht, liegt die Ursache. Prüfe danach den Rückweg.
+grund: Bei mehreren Routern braucht jeder Router für jedes entfernte Netz eine Route, und zwar in beide Richtungen: Ein Paket kommt nur dann zurück, wenn auch die Gegenseite den Weg kennt.
+netz: drei-netze
+stoerung:
+  route Router-01 192.168.30.0/24 10.0.0.9
+ziele:
+  PC-01> ping 192.168.30.10 => Antwort von
+  SRV-01> ping 192.168.10.10 => Antwort von
+halten:
+  getrennt PC-01 SRV-01
+muster:
+  route Router-01 192.168.30.0/24 10.0.0.2
+
+=== a57 | 3 | Rückroute mit falschem Hop
+auftrag: Hin geht es, zurück nicht. Prüfe die Route von Router-02.
+hinweis: Folge dem Weg Hop für Hop mit tracert. Dort, wo er abbricht, liegt die Ursache. Prüfe danach den Rückweg.
+grund: Bei mehreren Routern braucht jeder Router für jedes entfernte Netz eine Route, und zwar in beide Richtungen: Ein Paket kommt nur dann zurück, wenn auch die Gegenseite den Weg kennt.
+netz: drei-netze
+stoerung:
+  route Router-02 192.168.10.0/24 10.0.0.9
+ziele:
+  PC-01> ping 192.168.30.10 => Antwort von
+  SRV-01> ping 192.168.10.10 => Antwort von
+halten:
+  getrennt PC-01 SRV-01
+muster:
+  route Router-02 192.168.10.0/24 10.0.0.1
+
+=== a58 | 3 | Route für ein falsches Netz
+auftrag: Die Route wurde für 192.168.3.0/24 statt 192.168.30.0/24 angelegt. Setze die richtige.
+hinweis: Folge dem Weg Hop für Hop mit tracert. Dort, wo er abbricht, liegt die Ursache. Prüfe danach den Rückweg.
+grund: Bei mehreren Routern braucht jeder Router für jedes entfernte Netz eine Route, und zwar in beide Richtungen: Ein Paket kommt nur dann zurück, wenn auch die Gegenseite den Weg kennt.
+netz: drei-netze
+stoerung:
+  route Router-01 192.168.30.0/24 10.0.0.2
+  route Router-01 weg 192.168.30.0/24
+  route Router-01 192.168.3.0/24 10.0.0.2
+ziele:
+  PC-01> ping 192.168.30.10 => Antwort von
+  SRV-01> ping 192.168.10.10 => Antwort von
+halten:
+  getrennt PC-01 SRV-01
+muster:
+  route Router-01 192.168.30.0/24 10.0.0.2
+
+=== a59 | 3 | Router-Verbindung in zwei Netzen
+auftrag: Die beiden Router liegen auf der Verbindungsleitung in verschiedenen Netzen. Mache aus Router-02 wieder 10.0.0.2/30.
+hinweis: Folge dem Weg Hop für Hop mit tracert. Dort, wo er abbricht, liegt die Ursache. Prüfe danach den Rückweg.
+grund: Bei mehreren Routern braucht jeder Router für jedes entfernte Netz eine Route, und zwar in beide Richtungen: Ein Paket kommt nur dann zurück, wenn auch die Gegenseite den Weg kennt.
+netz: drei-netze
+stoerung:
+  ip Router-02 Gi0/1 10.0.0.9/30
+ziele:
+  PC-01> ping 192.168.30.10 => Antwort von
+  SRV-01> ping 192.168.10.10 => Antwort von
+halten:
+  getrennt PC-01 SRV-01
+muster:
+  ip Router-02 Gi0/1 10.0.0.2/30
+
+=== a60 | 3 | Leitung zwischen den Routern
+auftrag: Die Verbindung zwischen den Routern ist unterbrochen. Finde die Stelle.
+hinweis: Folge dem Weg Hop für Hop mit tracert. Dort, wo er abbricht, liegt die Ursache. Prüfe danach den Rückweg.
+grund: Bei mehreren Routern braucht jeder Router für jedes entfernte Netz eine Route, und zwar in beide Richtungen: Ein Paket kommt nur dann zurück, wenn auch die Gegenseite den Weg kennt.
+netz: drei-netze
+stoerung:
+  leitung Router-02 Gi0/1 unterbrochen
+ziele:
+  PC-01> ping 192.168.30.10 => Antwort von
+  SRV-01> ping 192.168.10.10 => Antwort von
+halten:
+  getrennt PC-01 SRV-01
+muster:
+  leitung Router-02 Gi0/1 aktiv
+
+=== a61 | 3 | Routerschnittstelle abgeschaltet
+auftrag: Eine Schnittstelle am Router wurde abgeschaltet. Finde sie.
+hinweis: Folge dem Weg Hop für Hop mit tracert. Dort, wo er abbricht, liegt die Ursache. Prüfe danach den Rückweg.
+grund: Bei mehreren Routern braucht jeder Router für jedes entfernte Netz eine Route, und zwar in beide Richtungen: Ein Paket kommt nur dann zurück, wenn auch die Gegenseite den Weg kennt.
+netz: drei-netze
+stoerung:
+  port Router-01 Gi0/1 aus
+ziele:
+  PC-01> ping 192.168.30.10 => Antwort von
+  SRV-01> ping 192.168.10.10 => Antwort von
+halten:
+  getrennt PC-01 SRV-01
+muster:
+  port Router-01 Gi0/1 an
+
+=== a62 | 3 | Webzugriff gesperrt
+auftrag: Die Firewall blockiert alles. PC-01 soll den Webserver 192.168.20.10 auf Port 80 erreichen, aber sonst nichts Neues bekommen.
+hinweis: Eine Firewall prüft Quelle, Ziel, Protokoll und Port in der Reihenfolge der Regeln. Teste die Verbindung mit telnet auf den Port.
+grund: Eine Firewall-Regel ist erst richtig, wenn Quelle, Ziel, Protokoll und Port zusammenpassen. Zu offene Regeln sind ein Sicherheitsrisiko, zu enge blockieren Dienste. Teste immer beides: Das Erlaubte geht, das Verbotene nicht.
+netz: firewall
+stoerung:
+  regel Firewall-01 leeren
+ziele:
+  PC-01> telnet 192.168.20.10 80 => TCP-Verbindung steht
+muster:
+  regel Firewall-01 erlauben tcp 192.168.10.0/24 192.168.20.10/32 80
+
+=== a63 | 3 | Regel mit falschem Port
+auftrag: Die Firewall erlaubt den Port 8080 statt 80. Korrigiere die Regel.
+hinweis: Eine Firewall prüft Quelle, Ziel, Protokoll und Port in der Reihenfolge der Regeln. Teste die Verbindung mit telnet auf den Port.
+grund: Eine Firewall-Regel ist erst richtig, wenn Quelle, Ziel, Protokoll und Port zusammenpassen. Zu offene Regeln sind ein Sicherheitsrisiko, zu enge blockieren Dienste. Teste immer beides: Das Erlaubte geht, das Verbotene nicht.
+netz: firewall
+stoerung:
+  regel Firewall-01 leeren
+  regel Firewall-01 erlauben tcp 192.168.10.0/24 192.168.20.10/32 8080
+ziele:
+  PC-01> telnet 192.168.20.10 80 => TCP-Verbindung steht
+muster:
+  regel Firewall-01 leeren
+  regel Firewall-01 erlauben tcp 192.168.10.0/24 192.168.20.10/32 80
+
+=== a64 | 3 | Regel mit falschem Quellnetz
+auftrag: Die Regel nennt ein anderes Quellnetz. Passe sie an das Netz von PC-01 an.
+hinweis: Eine Firewall prüft Quelle, Ziel, Protokoll und Port in der Reihenfolge der Regeln. Teste die Verbindung mit telnet auf den Port.
+grund: Eine Firewall-Regel ist erst richtig, wenn Quelle, Ziel, Protokoll und Port zusammenpassen. Zu offene Regeln sind ein Sicherheitsrisiko, zu enge blockieren Dienste. Teste immer beides: Das Erlaubte geht, das Verbotene nicht.
+netz: firewall
+stoerung:
+  regel Firewall-01 leeren
+  regel Firewall-01 erlauben tcp 192.168.30.0/24 192.168.20.10/32 80
+ziele:
+  PC-01> telnet 192.168.20.10 80 => TCP-Verbindung steht
+muster:
+  regel Firewall-01 leeren
+  regel Firewall-01 erlauben tcp 192.168.10.0/24 192.168.20.10/32 80
+
+=== a65 | 3 | FTP darf nicht offen sein
+auftrag: FTP (Port 21) wurde versehentlich freigegeben. Schließe ihn, lass aber HTTP offen.
+hinweis: Eine Firewall prüft Quelle, Ziel, Protokoll und Port in der Reihenfolge der Regeln. Teste die Verbindung mit telnet auf den Port.
+grund: Eine Firewall-Regel ist erst richtig, wenn Quelle, Ziel, Protokoll und Port zusammenpassen. Zu offene Regeln sind ein Sicherheitsrisiko, zu enge blockieren Dienste. Teste immer beides: Das Erlaubte geht, das Verbotene nicht.
+netz: firewall
+stoerung:
+  regel Firewall-01 erlauben tcp 192.168.10.0/24 192.168.20.10/32 21
+ziele:
+  PC-01> telnet 192.168.20.10 80 => TCP-Verbindung steht
+  PC-01> telnet 192.168.20.10 21 => ! TCP-Verbindung steht
+muster:
+  regel Firewall-01 leeren
+  regel Firewall-01 erlauben tcp 192.168.10.0/24 192.168.20.10/32 80
+
+=== a66 | 3 | Firewall offen, Dienst aus
+auftrag: Die Firewall-Regel stimmt. Trotzdem klappt der Webzugriff nicht. Finde die Ursache.
+hinweis: Eine Firewall prüft Quelle, Ziel, Protokoll und Port in der Reihenfolge der Regeln. Teste die Verbindung mit telnet auf den Port.
+grund: Eine Firewall-Regel ist erst richtig, wenn Quelle, Ziel, Protokoll und Port zusammenpassen. Zu offene Regeln sind ein Sicherheitsrisiko, zu enge blockieren Dienste. Teste immer beides: Das Erlaubte geht, das Verbotene nicht.
+netz: firewall
+stoerung:
+  dienst SRV-01 http aus
+ziele:
+  PC-01> telnet 192.168.20.10 80 => TCP-Verbindung steht
+muster:
+  dienst SRV-01 http an
+
+=== a67 | 3 | Ping erlaubt, Web gesperrt
+auftrag: Die Firewall erlaubt nur ICMP. Ergänze den Webzugriff, ohne den Ping zu verbieten.
+hinweis: Eine Firewall prüft Quelle, Ziel, Protokoll und Port in der Reihenfolge der Regeln. Teste die Verbindung mit telnet auf den Port.
+grund: Eine Firewall-Regel ist erst richtig, wenn Quelle, Ziel, Protokoll und Port zusammenpassen. Zu offene Regeln sind ein Sicherheitsrisiko, zu enge blockieren Dienste. Teste immer beides: Das Erlaubte geht, das Verbotene nicht.
+netz: firewall
+stoerung:
+  regel Firewall-01 leeren
+  regel Firewall-01 erlauben icmp 192.168.10.0/24 192.168.20.0/24
+ziele:
+  PC-01> telnet 192.168.20.10 80 => TCP-Verbindung steht
+  PC-01> ping 192.168.20.10 => Antwort von
+muster:
+  regel Firewall-01 erlauben tcp 192.168.10.0/24 192.168.20.10/32 80
+
+=== a68 | 3 | Kein Internet ohne NAT
+auftrag: Die privaten Adressen werden nicht übersetzt. PC-01 erreicht das Internet nicht. Schalte NAT an der Außenschnittstelle Gi0/1 ein.
+hinweis: Prüfe von innen nach außen: eigene Adresse, Gateway, Router-Außenseite, Gegenstelle. NAT ist nur nötig, wenn private Adressen ins Internet gehen.
+grund: Private Adressen werden im Internet nicht geroutet. NAT ersetzt sie am Router durch die Außenadresse. Ohne NAT kommt das Paket an, die Antwort aber nie zurück.
+netz: internet
+stoerung:
+  nat Router-01 aus
+ziele:
+  PC-01> ping 203.0.113.1 => Antwort von
+muster:
+  nat Router-01 Gi0/1
+
+=== a69 | 3 | PC ohne Gateway
+auftrag: PC-01 erreicht das Internet nicht, der Laptop schon. Finde den Unterschied.
+hinweis: Prüfe von innen nach außen: eigene Adresse, Gateway, Router-Außenseite, Gegenstelle. NAT ist nur nötig, wenn private Adressen ins Internet gehen.
+grund: Private Adressen werden im Internet nicht geroutet. NAT ersetzt sie am Router durch die Außenadresse. Ohne NAT kommt das Paket an, die Antwort aber nie zurück.
+netz: internet
+stoerung:
+  gateway PC-01 keines
+ziele:
+  PC-01> ping 203.0.113.1 => Antwort von
+muster:
+  gateway PC-01 192.168.1.1
+
+=== a70 | 3 | Laptop mit falschem Gateway
+auftrag: Der Laptop kommt nicht ins Internet. Vergleiche mit PC-01.
+hinweis: Prüfe von innen nach außen: eigene Adresse, Gateway, Router-Außenseite, Gegenstelle. NAT ist nur nötig, wenn private Adressen ins Internet gehen.
+grund: Private Adressen werden im Internet nicht geroutet. NAT ersetzt sie am Router durch die Außenadresse. Ohne NAT kommt das Paket an, die Antwort aber nie zurück.
+netz: internet
+stoerung:
+  gateway Laptop-01 192.168.1.254
+ziele:
+  Laptop-01> ping 203.0.113.1 => Antwort von
+muster:
+  gateway Laptop-01 192.168.1.1
+
+=== a71 | 3 | Namen lösen nicht auf
+auftrag: PC-01 öffnet Webseiten nach Adresse, aber nicht nach Namen. Behebe das.
+hinweis: Prüfe von innen nach außen: eigene Adresse, Gateway, Router-Außenseite, Gegenstelle. NAT ist nur nötig, wenn private Adressen ins Internet gehen.
+grund: Private Adressen werden im Internet nicht geroutet. NAT ersetzt sie am Router durch die Außenadresse. Ohne NAT kommt das Paket an, die Antwort aber nie zurück.
+netz: internet
+stoerung:
+  dns PC-01 keiner
+ziele:
+  PC-01> nslookup www.beispiel.de => 203.0.113.1
+muster:
+  dns PC-01 203.0.113.1
+
+=== a72 | 3 | Internetleitung unterbrochen
+auftrag: Die Leitung zum Internet ist unterbrochen. Behebe es und prüfe es mit einem Ping.
+hinweis: Prüfe von innen nach außen: eigene Adresse, Gateway, Router-Außenseite, Gegenstelle. NAT ist nur nötig, wenn private Adressen ins Internet gehen.
+grund: Private Adressen werden im Internet nicht geroutet. NAT ersetzt sie am Router durch die Außenadresse. Ohne NAT kommt das Paket an, die Antwort aber nie zurück.
+netz: internet
+stoerung:
+  leitung Internet-01 unterbrochen
+ziele:
+  PC-01> ping 203.0.113.1 => Antwort von
+muster:
+  leitung Internet-01 aktiv
+
+=== a73 | 3 | Außenadresse im falschen Netz
+auftrag: Die Außenadresse des Routers passt nicht zur Gegenstelle. Setze sie auf 203.0.113.2/30.
+hinweis: Prüfe von innen nach außen: eigene Adresse, Gateway, Router-Außenseite, Gegenstelle. NAT ist nur nötig, wenn private Adressen ins Internet gehen.
+grund: Private Adressen werden im Internet nicht geroutet. NAT ersetzt sie am Router durch die Außenadresse. Ohne NAT kommt das Paket an, die Antwort aber nie zurück.
+netz: internet
+stoerung:
+  ip Router-01 Gi0/1 203.0.113.9/30
+ziele:
+  PC-01> ping 203.0.113.1 => Antwort von
+muster:
+  ip Router-01 Gi0/1 203.0.113.2/30
+
+=== a74 | 3 | Falsche DNS-Adresse
+auftrag: Der eingetragene DNS-Server antwortet nicht. Ersetze ihn durch den richtigen.
+hinweis: Prüfe von innen nach außen: eigene Adresse, Gateway, Router-Außenseite, Gegenstelle. NAT ist nur nötig, wenn private Adressen ins Internet gehen.
+grund: Private Adressen werden im Internet nicht geroutet. NAT ersetzt sie am Router durch die Außenadresse. Ohne NAT kommt das Paket an, die Antwort aber nie zurück.
+netz: internet
+stoerung:
+  dns PC-01 203.0.113.99
+ziele:
+  PC-01> nslookup www.beispiel.de => 203.0.113.1
+muster:
+  dns PC-01 203.0.113.1
+
+=== a75 | 3 | IPv6-Adresse im falschen Präfix
+auftrag: PC-02 hat eine Adresse aus einem Präfix, das der Router nicht kennt. Setze 2001:db8:2::10/64.
+hinweis: Bei IPv6 gilt dasselbe Prinzip wie bei IPv4: Präfix, Gateway, Erreichbarkeit.
+grund: Auch IPv6 trennt lokale Ziele und Ziele hinter dem Router am Präfix. Das Gateway ist die Adresse des Routers im eigenen Netz.
+netz: ipv6
+stoerung:
+  ip6 PC-02 2001:db8:3::10/64
+ziele:
+  PC-01> ping6 2001:db8:2::10 => Antwort von
+muster:
+  ip6 PC-02 2001:db8:2::10/64
+
+=== a76 | 3 | IPv6-Gateway fehlt
+auftrag: PC-01 hat kein IPv6-Standardgateway.
+hinweis: Bei IPv6 gilt dasselbe Prinzip wie bei IPv4: Präfix, Gateway, Erreichbarkeit.
+grund: Auch IPv6 trennt lokale Ziele und Ziele hinter dem Router am Präfix. Das Gateway ist die Adresse des Routers im eigenen Netz.
+netz: ipv6
+stoerung:
+  gateway6 PC-01 keines
+ziele:
+  PC-01> ping6 2001:db8:2::10 => Antwort von
+muster:
+  gateway6 PC-01 2001:db8:1::1
+
+=== a77 | 3 | Zwei Fehler: Gateway und Port
+auftrag: Es sind zwei Dinge defekt. Behebe beide, bis der Ping klappt.
+hinweis: Behebe immer nur einen Fehler, teste, und suche dann den nächsten. Das Symptom bleibt oft gleich, die Ursache wechselt.
+grund: Mehrere Fehler verdecken sich gegenseitig. Nach der ersten Korrektur bleibt das Symptom bestehen. Systematisch von unten nach oben vorzugehen und nach jedem Schritt zu testen findet alle.
+netz: zwei-netze
+stoerung:
+  gateway PC-01 keines
+  port Switch-02 Fa0/1 aus
+ziele:
+  PC-01> ping 192.168.20.10 => Antwort von
+muster:
+  gateway PC-01 192.168.10.1
+  port Switch-02 Fa0/1 an
+
+=== a78 | 3 | Routen fehlen in beide Richtungen
+auftrag: Beide Router kennen den Weg nicht. Lege die Routen an.
+hinweis: Behebe immer nur einen Fehler, teste, und suche dann den nächsten. Das Symptom bleibt oft gleich, die Ursache wechselt.
+grund: Mehrere Fehler verdecken sich gegenseitig. Nach der ersten Korrektur bleibt das Symptom bestehen. Systematisch von unten nach oben vorzugehen und nach jedem Schritt zu testen findet alle.
+netz: drei-netze
+stoerung:
+  route Router-01 weg 192.168.30.0/24
+  route Router-02 weg 192.168.10.0/24
+ziele:
+  PC-01> ping 192.168.30.10 => Antwort von
+muster:
+  route Router-01 192.168.30.0/24 10.0.0.2
+  route Router-02 192.168.10.0/24 10.0.0.1
+
+=== a79 | 3 | DHCP: VLAN und Pool
+auftrag: PC-01 bekommt keine Adresse und der Pool verteilt weder Gateway noch DNS. Behebe beides.
+hinweis: Behebe immer nur einen Fehler, teste, und suche dann den nächsten. Das Symptom bleibt oft gleich, die Ursache wechselt.
+grund: Mehrere Fehler verdecken sich gegenseitig. Nach der ersten Korrektur bleibt das Symptom bestehen. Systematisch von unten nach oben vorzugehen und nach jedem Schritt zu testen findet alle.
+netz: dhcp-netz
+stoerung:
+  vlan Switch-01 Fa0/1 20
+  dhcp-pool SRV-01 192.168.1.100 192.168.1.120 24 - -
+ziele:
+  PC-01> ipconfig /renew => Gateway 192.168.1.1
+  PC-01> ipconfig => DNS-Server: 192.168.1.5
+muster:
+  vlan Switch-01 Fa0/1 1
+  dhcp-pool SRV-01 192.168.1.100 192.168.1.120 24 192.168.1.1 192.168.1.5
+
+=== a80 | 3 | Trunk und Zugangs-VLAN
+auftrag: Der Trunk lässt VLAN 20 nicht durch und ein Port liegt im falschen VLAN.
+hinweis: Behebe immer nur einen Fehler, teste, und suche dann den nächsten. Das Symptom bleibt oft gleich, die Ursache wechselt.
+grund: Mehrere Fehler verdecken sich gegenseitig. Nach der ersten Korrektur bleibt das Symptom bestehen. Systematisch von unten nach oben vorzugehen und nach jedem Schritt zu testen findet alle.
+netz: vlan-trunk
+stoerung:
+  trunk Switch-01 Fa0/8 10
+  vlan Switch-02 Fa0/2 10
+ziele:
+  PC-02> ping 192.168.20.11 => Antwort von
+muster:
+  trunk Switch-01 Fa0/8 10,20
+  vlan Switch-02 Fa0/2 20
+
+=== a81 | 3 | Internet: NAT und DNS
+auftrag: Weder Ping noch Namensauflösung ins Internet klappen. Finde beide Ursachen.
+hinweis: Behebe immer nur einen Fehler, teste, und suche dann den nächsten. Das Symptom bleibt oft gleich, die Ursache wechselt.
+grund: Mehrere Fehler verdecken sich gegenseitig. Nach der ersten Korrektur bleibt das Symptom bestehen. Systematisch von unten nach oben vorzugehen und nach jedem Schritt zu testen findet alle.
+netz: internet
+stoerung:
+  nat Router-01 aus
+  dns PC-01 keiner
+ziele:
+  PC-01> ping 203.0.113.1 => Antwort von
+  PC-01> nslookup www.beispiel.de => 203.0.113.1
+muster:
+  nat Router-01 Gi0/1
+  dns PC-01 203.0.113.1
+
+=== a82 | 3 | DNS-Eintrag und Routerport
+auftrag: Die Seite öffnet sich nicht. Der Fehler liegt an zwei Stellen, in verschiedenen Schichten.
+hinweis: Behebe immer nur einen Fehler, teste, und suche dann den nächsten. Das Symptom bleibt oft gleich, die Ursache wechselt.
+grund: Mehrere Fehler verdecken sich gegenseitig. Nach der ersten Korrektur bleibt das Symptom bestehen. Systematisch von unten nach oben vorzugehen und nach jedem Schritt zu testen findet alle.
+netz: dns-netz
+stoerung:
+  dns-eintrag DNS-01 www.firma.lan weg
+  port Router-01 Gi0/1 aus
+ziele:
+  PC-01> nslookup www.firma.lan => 192.168.20.10
+  PC-01> telnet 192.168.20.10 80 => TCP-Verbindung steht
+muster:
+  dns-eintrag DNS-01 www.firma.lan 192.168.20.10
+  port Router-01 Gi0/1 an
+
+=== a83 | 3 | WLAN: Verbindung und Adresse
+auftrag: Beide Laptops erreichen den Server nicht, aus unterschiedlichen Gründen.
+hinweis: Behebe immer nur einen Fehler, teste, und suche dann den nächsten. Das Symptom bleibt oft gleich, die Ursache wechselt.
+grund: Mehrere Fehler verdecken sich gegenseitig. Nach der ersten Korrektur bleibt das Symptom bestehen. Systematisch von unten nach oben vorzugehen und nach jedem Schritt zu testen findet alle.
+netz: wlan
+stoerung:
+  ip Laptop-02 192.168.50.31/24
+  leitung Laptop-01 unterbrochen
+ziele:
+  Laptop-01> ping 192.168.1.5 => Antwort von
+  Laptop-02> ping 192.168.1.5 => Antwort von
+muster:
+  ip Laptop-02 192.168.1.31/24
+  leitung Laptop-01 aktiv
+
+=== a84 | 3 | Konflikt und Kabel
+auftrag: PC-01 und PC-02 erreichen den Server nicht. Es gibt einen Adresskonflikt und ein Kabelproblem.
+hinweis: Behebe immer nur einen Fehler, teste, und suche dann den nächsten. Das Symptom bleibt oft gleich, die Ursache wechselt.
+grund: Mehrere Fehler verdecken sich gegenseitig. Nach der ersten Korrektur bleibt das Symptom bestehen. Systematisch von unten nach oben vorzugehen und nach jedem Schritt zu testen findet alle.
+netz: buero
+stoerung:
+  ip PC-02 192.168.1.10/24
+  leitung SRV-01 unterbrochen
+ziele:
+  PC-01> ping 192.168.1.5 => Antwort von
+  PC-02> ping 192.168.1.5 => Antwort von
+muster:
+  ip PC-02 192.168.1.11/24
+  leitung SRV-01 aktiv

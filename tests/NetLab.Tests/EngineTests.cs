@@ -528,7 +528,8 @@ public class SimulationsTests
     [Fact]
     public void AufgabenHabenEineReferenzUndEineLoesung()
     {
-        Assert.Equal(10, Szenarien.Alle.Count);
+        Assert.Equal(10, Szenarien.Grundaufgaben.Count);
+        Assert.True(Szenarien.Alle.Count >= 85);
         foreach (var szene in Szenarien.Alle)
         {
             Assert.False(string.IsNullOrWhiteSpace(szene.Pruefen(szene.Anfang())));
@@ -536,7 +537,7 @@ public class SimulationsTests
             Assert.False(string.IsNullOrWhiteSpace(text));
             Assert.DoesNotContain("Bestanden. Die geforderte", text);
             Assert.Equal(text, Szenarien.ErwarteterText(szene));
-            var geloest = szene.Anfang();
+            var geloest = szene.Id.StartsWith('a') ? Aufgabenkatalog.Geloest(szene.Id) : szene.Anfang();
             switch (szene.Id)
             {
                 case "s1":
@@ -573,6 +574,32 @@ public class SimulationsTests
             }
             Assert.Null(szene.Pruefen(geloest));
         }
+    }
+
+    [Fact]
+    public void AufgabenkatalogHatDreiStufenUndEinzigartigeTitel()
+    {
+        var neu = Aufgabenkatalog.Alle;
+        Assert.True(neu.Count >= 75);
+        Assert.Equal(neu.Count, neu.Select(a => a.Id).Distinct().Count());
+        foreach (var stufe in new[] { 1, 2, 3 })
+            Assert.True(neu.Count(a => Aufgabenkatalog.Stufe(a.Id) == stufe) >= 10, "Stufe " + stufe);
+        Assert.True(neu.All(a => a.Auftrag.Contains("Das wird geprüft")));
+        Assert.True(neu.All(a => !string.IsNullOrWhiteSpace(a.Hinweis)));
+    }
+
+    [Fact]
+    public void NeueGeraeteUndBefehle()
+    {
+        var p = Kurs.Netz("buero");
+        Assert.Contains(p.Geraete, g => g.Art == GeraeteArt.Drucker);
+        var sw = p.Geraete.Single(g => g.Art == GeraeteArt.Switch);
+        var pc = p.Geraete.First(g => g.Art == GeraeteArt.Pc);
+        Terminal.Ausfuehren(p, new Laufzustand(), pc.Id, "ping 192.168.1.5");
+        var z = new Laufzustand();
+        Simulator.Ping(p, z, pc.Id, "192.168.1.5", 1);
+        Assert.Contains("PC-01", Terminal.Ausfuehren(p, z, sw.Id, "mac -a").Text);
+        Assert.Contains("TCP-Verbindung steht", Terminal.Ausfuehren(p, new Laufzustand(), pc.Id, "telnet 192.168.1.5 80").Text);
     }
 
     static Projekt Netz()
