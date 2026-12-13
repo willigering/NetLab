@@ -7,7 +7,10 @@ public enum GeraeteArt
     Switch,
     Router,
     Firewall,
-    AccessPoint
+    AccessPoint,
+    Laptop,
+    Drucker,
+    Internet
 }
 
 public enum KabelArt
@@ -142,7 +145,7 @@ public sealed class Geraet
     public bool Https { get; set; }
     public bool Ftp { get; set; }
 
-    public bool IstEndgeraet => Art is GeraeteArt.Pc or GeraeteArt.Server;
+    public bool IstEndgeraet => Art is GeraeteArt.Pc or GeraeteArt.Server or GeraeteArt.Laptop or GeraeteArt.Drucker or GeraeteArt.Internet;
     public bool IstSwitch => Art is GeraeteArt.Switch or GeraeteArt.AccessPoint;
     public bool IstRouter => Art is GeraeteArt.Router or GeraeteArt.Firewall;
 
@@ -187,6 +190,9 @@ public sealed class Projekt
             GeraeteArt.Switch => "sw" + naechste,
             GeraeteArt.Firewall => "fw" + naechste,
             GeraeteArt.AccessPoint => "ap" + naechste,
+            GeraeteArt.Laptop => "nb" + naechste,
+            GeraeteArt.Drucker => "dr" + naechste,
+            GeraeteArt.Internet => "inet" + naechste,
             _ => "r" + naechste
         };
         var name = art switch
@@ -196,6 +202,9 @@ public sealed class Projekt
             GeraeteArt.Switch => "Switch-" + naechste.ToString("00"),
             GeraeteArt.Firewall => "Firewall-" + naechste.ToString("00"),
             GeraeteArt.AccessPoint => "AP-" + naechste.ToString("00"),
+            GeraeteArt.Laptop => "Laptop-" + naechste.ToString("00"),
+            GeraeteArt.Drucker => "Drucker-" + naechste.ToString("00"),
+            GeraeteArt.Internet => "Internet-" + naechste.ToString("00"),
             _ => "Router-" + naechste.ToString("00")
         };
         var geraet = new Geraet { Id = id, Art = art, Name = name, X = x, Y = y };

@@ -1,0 +1,302 @@
+# Beispielnetze für Lektionen und Aufgaben. Positionen: x y auf der Werkstattfläche.
+
+=== zwei-pcs
+geraet Pc PC-01 48 240
+geraet Pc PC-02 432 240
+geraet Switch Switch-01 240 72
+kabel PC-01 Switch-01 Fa0/1
+kabel PC-02 Switch-01 Fa0/2
+ip PC-01 192.168.1.10/24
+ip PC-02 192.168.1.20/24
+
+=== buero
+geraet Pc PC-01 24 264
+geraet Pc PC-02 216 264
+geraet Drucker Drucker-01 408 264
+geraet Server SRV-01 600 264
+geraet Switch Switch-01 312 72
+kabel PC-01 Switch-01 Fa0/1
+kabel PC-02 Switch-01 Fa0/2
+kabel Drucker-01 Switch-01 Fa0/3
+kabel SRV-01 Switch-01 Fa0/4
+ip PC-01 192.168.1.10/24
+ip PC-02 192.168.1.11/24
+ip Drucker-01 192.168.1.50/24
+ip SRV-01 192.168.1.5/24
+dienst SRV-01 http an
+dienst Drucker-01 http an
+
+=== zwei-netze
+geraet Pc PC-01 24 264
+geraet Server SRV-01 600 264
+geraet Switch Switch-01 72 120
+geraet Switch Switch-02 552 120
+geraet Router Router-01 312 24
+kabel PC-01 Switch-01 Fa0/1
+kabel Switch-01 Fa0/8 Router-01 Gi0/0
+kabel Router-01 Gi0/1 Switch-02 Fa0/8
+kabel SRV-01 Switch-02 Fa0/1
+ip PC-01 192.168.10.10/24
+gateway PC-01 192.168.10.1
+ip SRV-01 192.168.20.10/24
+gateway SRV-01 192.168.20.1
+ip Router-01 Gi0/0 192.168.10.1/24
+ip Router-01 Gi0/1 192.168.20.1/24
+dienst SRV-01 http an
+
+=== zwei-netze-gross aus zwei-netze
+geraet Pc PC-02 216 264
+geraet Pc PC-03 408 264
+kabel PC-02 Switch-01 Fa0/2
+kabel PC-03 Switch-02 Fa0/2
+ip PC-02 192.168.10.11/24
+gateway PC-02 192.168.10.1
+ip PC-03 192.168.20.11/24
+gateway PC-03 192.168.20.1
+
+=== drei-netze
+geraet Pc PC-01 24 264
+geraet Server SRV-01 696 264
+geraet Switch Switch-01 24 120
+geraet Router Router-01 216 48
+geraet Router Router-02 504 48
+geraet Switch Switch-02 696 120
+kabel PC-01 Switch-01 Fa0/1
+kabel Switch-01 Fa0/8 Router-01 Gi0/0
+kabel Router-01 Gi0/1 Router-02 Gi0/1
+kabel Router-02 Gi0/0 Switch-02 Fa0/8
+kabel SRV-01 Switch-02 Fa0/1
+ip PC-01 192.168.10.10/24
+gateway PC-01 192.168.10.1
+ip SRV-01 192.168.30.10/24
+gateway SRV-01 192.168.30.1
+ip Router-01 Gi0/0 192.168.10.1/24
+ip Router-01 Gi0/1 10.0.0.1/30
+ip Router-02 Gi0/1 10.0.0.2/30
+ip Router-02 Gi0/0 192.168.30.1/24
+route Router-01 192.168.30.0/24 10.0.0.2
+route Router-02 192.168.10.0/24 10.0.0.1
+dienst SRV-01 http an
+
+=== vlan-buero
+geraet Pc PC-01 24 264
+geraet Pc PC-02 216 264
+geraet Pc PC-03 408 264
+geraet Pc PC-04 600 264
+geraet Switch Switch-01 312 72
+kabel PC-01 Switch-01 Fa0/1
+kabel PC-02 Switch-01 Fa0/2
+kabel PC-03 Switch-01 Fa0/3
+kabel PC-04 Switch-01 Fa0/4
+ip PC-01 192.168.10.10/24
+ip PC-02 192.168.20.10/24
+ip PC-03 192.168.10.11/24
+ip PC-04 192.168.20.11/24
+vlan Switch-01 Fa0/1 10
+vlan Switch-01 Fa0/2 20
+vlan Switch-01 Fa0/3 10
+vlan Switch-01 Fa0/4 20
+
+=== vlan-trunk
+geraet Pc PC-01 24 264
+geraet Pc PC-02 216 264
+geraet Pc PC-03 504 264
+geraet Pc PC-04 696 264
+geraet Switch Switch-01 120 72
+geraet Switch Switch-02 600 72
+kabel PC-01 Switch-01 Fa0/1
+kabel PC-02 Switch-01 Fa0/2
+kabel PC-03 Switch-02 Fa0/1
+kabel PC-04 Switch-02 Fa0/2
+kabel Switch-01 Fa0/8 Switch-02 Fa0/8
+ip PC-01 192.168.10.10/24
+ip PC-02 192.168.20.10/24
+ip PC-03 192.168.10.11/24
+ip PC-04 192.168.20.11/24
+vlan Switch-01 Fa0/1 10
+vlan Switch-01 Fa0/2 20
+vlan Switch-02 Fa0/1 10
+vlan Switch-02 Fa0/2 20
+trunk Switch-01 Fa0/8 10,20
+trunk Switch-02 Fa0/8 10,20
+
+=== dhcp-netz
+geraet Pc PC-01 48 264
+geraet Laptop Laptop-01 264 264
+geraet Server SRV-01 528 264
+geraet Switch Switch-01 264 72
+geraet Router Router-01 528 72
+kabel Router-01 Gi0/0 Switch-01 Fa0/7
+ip Router-01 Gi0/0 192.168.1.1/24
+kabel PC-01 Switch-01 Fa0/1
+kabel Laptop-01 Switch-01 Fa0/2
+kabel SRV-01 Switch-01 Fa0/8
+dhcp-client PC-01
+dhcp-client Laptop-01
+ip SRV-01 192.168.1.5/24
+dhcp-pool SRV-01 192.168.1.100 192.168.1.120 24 192.168.1.1 192.168.1.5
+dns-eintrag SRV-01 intranet.firma.lan 192.168.1.5
+dienst SRV-01 http an
+
+=== dns-netz
+geraet Pc PC-01 24 264
+geraet Server DNS-01 504 264
+geraet Server WEB-01 696 264
+geraet Switch Switch-01 72 120
+geraet Switch Switch-02 600 120
+geraet Router Router-01 312 24
+kabel PC-01 Switch-01 Fa0/1
+kabel Switch-01 Fa0/8 Router-01 Gi0/0
+kabel Router-01 Gi0/1 Switch-02 Fa0/8
+kabel DNS-01 Switch-02 Fa0/1
+kabel WEB-01 Switch-02 Fa0/2
+ip PC-01 192.168.10.10/24
+gateway PC-01 192.168.10.1
+dns PC-01 192.168.20.5
+ip DNS-01 192.168.20.5/24
+gateway DNS-01 192.168.20.1
+ip WEB-01 192.168.20.10/24
+gateway WEB-01 192.168.20.1
+ip Router-01 Gi0/0 192.168.10.1/24
+ip Router-01 Gi0/1 192.168.20.1/24
+dns-eintrag DNS-01 www.firma.lan 192.168.20.10
+dns-eintrag DNS-01 dns.firma.lan 192.168.20.5
+dienst WEB-01 http an
+dienst WEB-01 https an
+
+=== internet
+geraet Pc PC-01 24 264
+geraet Laptop Laptop-01 216 264
+geraet Switch Switch-01 120 96
+geraet Router Router-01 384 96
+geraet Internet Internet-01 648 96
+kabel PC-01 Switch-01 Fa0/1
+kabel Laptop-01 Switch-01 Fa0/2
+kabel Switch-01 Fa0/8 Router-01 Gi0/0
+kabel Router-01 Gi0/1 Internet-01
+ip PC-01 192.168.1.10/24
+gateway PC-01 192.168.1.1
+dns PC-01 203.0.113.1
+ip Laptop-01 192.168.1.11/24
+gateway Laptop-01 192.168.1.1
+dns Laptop-01 203.0.113.1
+ip Router-01 Gi0/0 192.168.1.1/24
+ip Router-01 Gi0/1 203.0.113.2/30
+nat Router-01 Gi0/1
+ip Internet-01 203.0.113.1/30
+dns-eintrag Internet-01 www.beispiel.de 203.0.113.1
+dienst Internet-01 http an
+dienst Internet-01 https an
+
+=== firewall
+geraet Pc PC-01 24 264
+geraet Server SRV-01 696 264
+geraet Switch Switch-01 72 120
+geraet Switch Switch-02 600 120
+geraet Firewall Firewall-01 312 24
+kabel PC-01 Switch-01 Fa0/1
+kabel Switch-01 Fa0/8 Firewall-01 Gi0/0
+kabel Firewall-01 Gi0/1 Switch-02 Fa0/8
+kabel SRV-01 Switch-02 Fa0/1
+ip PC-01 192.168.10.10/24
+gateway PC-01 192.168.10.1
+ip SRV-01 192.168.20.10/24
+gateway SRV-01 192.168.20.1
+ip Firewall-01 Gi0/0 192.168.10.1/24
+ip Firewall-01 Gi0/1 192.168.20.1/24
+dienst SRV-01 http an
+dienst SRV-01 ftp an
+regel Firewall-01 erlauben tcp 192.168.10.0/24 192.168.20.10/32 80
+
+=== wlan
+geraet Laptop Laptop-01 48 264
+geraet Laptop Laptop-02 264 264
+geraet AccessPoint AP-01 144 72
+geraet Switch Switch-01 408 72
+geraet Server SRV-01 504 264
+kabel Laptop-01 AP-01 Wlan1
+kabel Laptop-02 AP-01 Wlan2
+kabel AP-01 Ethernet0 Switch-01 Fa0/1
+kabel SRV-01 Switch-01 Fa0/2
+ip Laptop-01 192.168.1.30/24
+ip Laptop-02 192.168.1.31/24
+ip SRV-01 192.168.1.5/24
+
+=== ipv6
+geraet Pc PC-01 24 264
+geraet Pc PC-02 600 264
+geraet Switch Switch-01 72 120
+geraet Switch Switch-02 552 120
+geraet Router Router-01 312 24
+kabel PC-01 Switch-01 Fa0/1
+kabel Switch-01 Fa0/8 Router-01 Gi0/0
+kabel Router-01 Gi0/1 Switch-02 Fa0/8
+kabel PC-02 Switch-02 Fa0/1
+ip6 PC-01 2001:db8:1::10/64
+gateway6 PC-01 2001:db8:1::1
+ip6 PC-02 2001:db8:2::10/64
+gateway6 PC-02 2001:db8:2::1
+ip6 Router-01 Gi0/0 2001:db8:1::1/64
+ip6 Router-01 Gi0/1 2001:db8:2::1/64
+
+=== firewall-gross aus firewall
+geraet Pc PC-02 216 264
+kabel PC-02 Switch-01 Fa0/2
+ip PC-02 192.168.10.11/24
+gateway PC-02 192.168.10.1
+
+=== flach
+geraet Pc PC-01 24 264
+geraet Pc PC-02 216 264
+geraet Pc PC-03 408 264
+geraet Pc PC-04 600 264
+geraet Switch Switch-01 312 72
+kabel PC-01 Switch-01 Fa0/1
+kabel PC-02 Switch-01 Fa0/2
+kabel PC-03 Switch-01 Fa0/3
+kabel PC-04 Switch-01 Fa0/4
+ip PC-01 192.168.1.10/24
+ip PC-02 192.168.1.20/24
+ip PC-03 192.168.1.11/24
+ip PC-04 192.168.1.21/24
+
+=== neu-router
+geraet Pc PC-01 24 264
+geraet Server SRV-01 600 264
+geraet Switch Switch-01 72 120
+geraet Switch Switch-02 552 120
+geraet Router Router-01 312 24
+ip PC-01 192.168.10.10/24
+gateway PC-01 192.168.10.1
+ip SRV-01 192.168.20.10/24
+gateway SRV-01 192.168.20.1
+dienst SRV-01 http an
+
+=== dns-roh
+geraet Pc PC-01 24 264
+geraet Server DNS-01 504 264
+geraet Server WEB-01 696 264
+geraet Switch Switch-01 312 96
+kabel PC-01 Switch-01 Fa0/1
+kabel DNS-01 Switch-01 Fa0/2
+kabel WEB-01 Switch-01 Fa0/3
+ip PC-01 192.168.1.10/24
+ip DNS-01 192.168.1.5/24
+ip WEB-01 192.168.1.6/24
+dienst WEB-01 http an
+
+=== dhcp-roh
+geraet Pc PC-01 48 264
+geraet Laptop Laptop-01 264 264
+geraet Server SRV-01 528 264
+geraet Switch Switch-01 264 72
+kabel PC-01 Switch-01 Fa0/1
+kabel Laptop-01 Switch-01 Fa0/2
+kabel SRV-01 Switch-01 Fa0/8
+dhcp-client PC-01
+dhcp-client Laptop-01
+ip SRV-01 192.168.1.5/24
+
+=== wlan-dhcp aus wlan
+dhcp-client Laptop-01
+dhcp-client Laptop-02

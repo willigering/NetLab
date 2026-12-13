@@ -150,6 +150,7 @@ public partial class MainWindow : Window
         var pruef = Simulator.Ping(geladen, new Laufzustand(), geladen.Geraete.First(g => g.Name == "PC-01").Id, "192.168.20.10", 1);
         if (!pruef.Erfolgreich) return "Gespeichertes Projekt antwortet nicht: " + pruef.Detail;
         if (Lernen.Lektionen.Count != 20) return "Lektionen: " + Lernen.Lektionen.Count;
+        if (Aufgabenkatalog.Alle.Count < 75) return "Aufgaben: " + Aufgabenkatalog.Alle.Count;
         return PruefeLernansichten();
     }
 
@@ -469,12 +470,16 @@ public partial class MainWindow : Window
         Palette.Children.Clear();
         GruppenTitel("Endgeräte");
         PaletteZeile(GeraeteArt.Pc, "PC");
+        PaletteZeile(GeraeteArt.Laptop, "Laptop");
         PaletteZeile(GeraeteArt.Server, "Server");
+        PaletteZeile(GeraeteArt.Drucker, "Drucker");
         GruppenTitel("Netzwerkgeräte");
         PaletteZeile(GeraeteArt.Switch, "Switch");
         PaletteZeile(GeraeteArt.Router, "Router");
         PaletteZeile(GeraeteArt.Firewall, "Firewall");
         PaletteZeile(GeraeteArt.AccessPoint, "Access Point");
+        GruppenTitel("Außenwelt");
+        PaletteZeile(GeraeteArt.Internet, "Internet / WAN");
     }
 
     void GruppenTitel(string text)
@@ -699,6 +704,9 @@ public partial class MainWindow : Window
         GeraeteArt.Switch => ("M 1 5 H 27 V 19 H 1 Z", "M 5 10 H 8 V 14 H 5 Z M 11 10 H 14 V 14 H 11 Z M 17 10 H 20 V 14 H 17 Z M 23 10 H 25 V 14 H 23 Z"),
         GeraeteArt.Router => ("M 14 1 A 13 11 0 1 1 14 23 A 13 11 0 1 1 14 1 Z", "M 6 9 H 21 M 17 5 L 21 9 L 17 13 M 22 15 H 7 M 11 11 L 7 15 L 11 19"),
         GeraeteArt.Firewall => ("M 14 1 L 25 5 V 12 C 25 17 20 21 14 23 C 8 21 3 17 3 12 V 5 Z", "M 8 8 H 20 M 8 12 H 20 M 10 16 H 18 M 12 8 V 12 M 16 12 V 16"),
+        GeraeteArt.Laptop => ("M 5 3 H 23 V 16 H 5 Z", "M 2 16 H 26 L 24 21 H 4 Z"),
+        GeraeteArt.Drucker => ("M 3 8 H 25 V 18 H 3 Z", "M 8 8 V 2 H 20 V 8 M 8 14 H 20 V 22 H 8 Z M 21 11 H 23"),
+        GeraeteArt.Internet => ("M 7 21 C 2 21 1 13 7 13 C 7 6 16 5 18 11 C 24 9 27 19 21 21 Z", "M 14 7 V 21 M 7 15 H 22"),
         _ => ("M 8 16 H 20 V 22 H 8 Z", "M 3 7 Q 14 -2 25 7 M 7 10 Q 14 5 21 10 M 11 13 Q 14 11 17 13")
     };
 
@@ -1165,7 +1173,7 @@ public partial class MainWindow : Window
             }
         }
         Ipv6Felder(port);
-        if (geraet.Art == GeraeteArt.Server) ServerDienste(geraet);
+        if (geraet.Art is GeraeteArt.Server or GeraeteArt.Drucker or GeraeteArt.Internet) ServerDienste(geraet);
     }
 
     void Ipv6Felder(Schnittstelle port)

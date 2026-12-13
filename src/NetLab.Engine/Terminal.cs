@@ -22,6 +22,9 @@ public static class Terminal
             "netstat" => Netstat(zustand, geraet),
             "nslookup" => Nslookup(projekt, zustand, geraet, teile),
             "ping6" => Ping6(projekt, zustand, geraet, teile),
+            "mac" => Mac(projekt, zustand, geraet),
+            "show" when teile.Length > 2 && teile[1].Equals("mac", StringComparison.OrdinalIgnoreCase) => Mac(projekt, zustand, geraet),
+            "telnet" => Telnet(projekt, zustand, geraet, teile),
             _ => new TerminalAntwort("Unbekannter Befehl. „hilfe“ zeigt, was diese Version kann.", null, null)
         };
     }
@@ -38,6 +41,8 @@ public static class Terminal
           ip addr            ip route
           netstat
           nslookup <name>
+          telnet <IPv4> <Port>    prüft, ob ein TCP-Port antwortet
+          mac -a                  MAC-Tabelle, nur an Switch und Access Point
         DHCP vergibt nur eine Adresse, wenn ein Server im selben VLAN antwortet.
         DNS antwortet nur mit einem eingetragenen Namen. SLAAC, DHCPv6, TLS-Inhalt und FTP-Dateien werden nicht simuliert.
         """;
@@ -151,6 +156,29 @@ public static class Terminal
         var ergebnis = Simulator.Ping6(projekt, zustand, geraet.Id, teile[1]);
         var text = "Ping6 wird ausgeführt für " + teile[1] + ":\n" + string.Join("\n", ergebnis.Antworten);
         return new TerminalAntwort(text, ergebnis, null);
+    }
+
+    static TerminalAntwort Mac(Projekt projekt, Laufzustand zustand, Geraet geraet)
+    {
+        if (!geraet.IstSwitch)
+            return new TerminalAntwort("Eine MAC-Tabelle führen nur Switch und Access Point.", null, null);
+        if (!zustand.MacTabellen.TryGetValue(geraet.Id, out var tabelle) || tabelle.Count == 0)
+            return new TerminalAntwort("Die MAC-Tabelle ist leer. Erst ein Rahmen, der hier ankommt, wird gelernt.", null, null);
+        var zeilen = new List<string> { "VLAN  MAC-Adresse        Anschluss  Gerät dahinter" };
+        foreach (var eintrag in tabelle.OrderBy(e => e.Key.Split('|')[0]).ThenBy(e => e.Value, StringComparer.OrdinalIgnoreCase).ThenBy(e => e.Key))
+        {
+            var teile = eintrag.Key.Split('|');
+            var besitzer = projekt.Geraete.FirstOrDefault(g => g.Schnittstellen.Any(s => s.Mac.Equals(teile[1], StringComparison.OrdinalIgnoreCase)));
+            zeilen.Add(teile[0].PadRight(6) + teile[1].PadRight(19) + eintrag.Value.PadRight(11) + (besitzer?.Name ?? "unbekannt"));
+        }
+        return new TerminalAntwort(string.Join("\n", zeilen), null, null);
+    }
+
+    static TerminalAntwort Telnet(Projekt projekt, Laufzustand zustand, Geraet geraet, string[] teile)
+    {
+        if (teile.Length < 3 || !int.TryParse(teile[2], out var port))
+            return new TerminalAntwort("Verwendung: telnet <IPv4> <Port>", null, null);
+        return new TerminalAntwort(Simulator.Tcp(projekt, zustand, geraet.Id, teile[1], port).Text, null, null);
     }
 
     static string Routentext(Geraet geraet)
