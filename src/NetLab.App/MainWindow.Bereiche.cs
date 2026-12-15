@@ -15,6 +15,7 @@ namespace NetLab;
 public partial class MainWindow
 {
     Szenario? aktiveAufgabe;
+    Button? aufgabeAuswertenKnopf;   // „Aufgabe auswerten“ der aktiven Aufgabe, für Strg+Enter
     DispatcherTimer? pruefungsTimer;
     string? offeneLektion = "l1";
     string? aufgabeIp;
@@ -210,6 +211,7 @@ public partial class MainWindow
                     ergebnis.Text = "Bestanden. Die geforderte Erreichbarkeit stimmt.";
                     ergebnis.FontWeight = FontWeights.SemiBold;
                     ergebnis.Foreground = (Brush)FindResource("Ok");
+                    ZeigeWeiterKnopf(dieses, ergebnis);
                     if (freigeschalteteErfolge.Add("aufgabe-" + dieses.Id))
                     {
                         aufgabenErfolge++;
@@ -227,6 +229,37 @@ public partial class MainWindow
                 }
     }
 
+    /// <summary>
+    /// Nach bestandener Aufgabe: Knopf „Nächste Aufgabe“ unter dem Ergebnis, mit Fokus – Enter springt weiter.
+    /// Wer ins Terminal oder ein Eigenschaftenfeld klickt, schreibt dort ganz normal.
+    /// </summary>
+    void ZeigeWeiterKnopf(Szenario dieses, TextBlock ergebnis)
+    {
+        if (aktiveAufgabe != dieses || !AktiveAufgabeInhalt.Children.Contains(ergebnis)) return;
+        foreach (var alt in AktiveAufgabeInhalt.Children.OfType<Button>().Where(b => b.Tag as string == "weiter").ToList())
+            AktiveAufgabeInhalt.Children.Remove(alt);
+        var naechste = Aufgabenfolge.NaechsteOffene(Szenarien.Alle, dieses.Id, id => freigeschalteteErfolge.Contains("aufgabe-" + id));
+        if (naechste == null) return;
+        var knopf = new Button
+        {
+            Content = "Nächste Aufgabe", Tag = "weiter", Style = (Style)FindResource("AktionsKnopf"), HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 8, 0, 0), ToolTip = "Nächste Aufgabe: " + naechste.Titel + " (Enter)",
+        };
+        knopf.Click += (_, _) =>
+        {
+            if (!DarfErsetzen()) return;
+            SetzeProjekt(naechste.Anfang(), null, true);
+            ZeigeAktiveAufgabe(naechste);
+            Status(naechste.Titel + " geladen.");
+        };
+        AktiveAufgabeInhalt.Children.Add(knopf);
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (System.Windows.Input.Keyboard.FocusedElement is TextBox) return;
+            if (knopf.IsVisible && knopf.IsEnabled) { knopf.Focus(); knopf.BringIntoView(); }
+        }, DispatcherPriority.ApplicationIdle);
+    }
+
     void ZeigeAktiveAufgabe(Szenario dieses)
     {
         aktiveAufgabe = dieses;
@@ -238,7 +271,8 @@ public partial class MainWindow
         var ergebnis = Fliesstext("");
         var auftrag = Aktion("Auftrag lesen", (_, _) => OeffneDialog(dieses.Titel, Fliesstext(dieses.Auftrag)));
         var tipp = Aktion("Hinweis", (_, _) => OeffneDialog("Hinweis · " + dieses.Titel, Fliesstext(dieses.Hinweis)));
-        var pruefen = new Button { Content = "Aufgabe auswerten", Style = (Style)FindResource("AktionsKnopf") };
+        var pruefen = new Button { Content = "Aufgabe auswerten", Style = (Style)FindResource("AktionsKnopf"), ToolTip = "Aufgabe auswerten (Strg+Enter)" };
+        aufgabeAuswertenKnopf = pruefen;
         var reset = new Button { Content = "Neu starten", Style = (Style)FindResource("AktionsKnopf") };
         pruefen.Click += (_, _) => WerteSzenario(dieses, ergebnis);
         reset.Click += (_, _) =>

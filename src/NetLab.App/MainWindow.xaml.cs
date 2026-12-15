@@ -2296,6 +2296,12 @@ public partial class MainWindow : Window
             return;
         }
         if (Keyboard.FocusedElement is TextBox) return;
+        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control && aufgabeAuswertenKnopf is { IsVisible: true, IsEnabled: true } auswerten)
+        {
+            auswerten.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control) { Rueckgaengig(); e.Handled = true; }
         else if (e.Key == Key.Y && Keyboard.Modifiers == ModifierKeys.Control) { Wiederholen(); e.Handled = true; }
         else if (e.Key == Key.Delete) { LoeschenAuswahl(); e.Handled = true; }
