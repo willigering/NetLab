@@ -912,7 +912,7 @@ muster:
   dns PC-01 203.0.113.1
 
 === a72 | 3 | Internetleitung unterbrochen
-auftrag: Die Leitung zum Internet ist unterbrochen. Behebe es und prüfe es mit einem Ping.
+auftrag: Im Büro in Detmold ist die Leitung zum Internet unterbrochen, dabei war sie dort schon vorher schlecht genug. Behebe es und prüfe es mit einem Ping.
 hinweis: Prüfe von innen nach außen: eigene Adresse, Gateway, Router-Außenseite, Gegenstelle. NAT ist nur nötig, wenn private Adressen ins Internet gehen.
 grund: Private Adressen werden im Internet nicht geroutet. NAT ersetzt sie am Router durch die Außenadresse. Ohne NAT kommt das Paket an, die Antwort aber nie zurück.
 netz: internet
@@ -924,7 +924,7 @@ muster:
   leitung Internet-01 aktiv
 
 === a73 | 3 | Außenadresse im falschen Netz
-auftrag: Die Außenadresse des Routers passt nicht zur Gegenstelle. Setze sie auf 203.0.113.2/30.
+auftrag: Die Internetleitung im Detmolder Büro macht seit Wochen Ärger. Die Außenadresse des Routers passt nicht zur Gegenstelle. Setze sie auf 203.0.113.2/30.
 hinweis: Prüfe von innen nach außen: eigene Adresse, Gateway, Router-Außenseite, Gegenstelle. NAT ist nur nötig, wenn private Adressen ins Internet gehen.
 grund: Private Adressen werden im Internet nicht geroutet. NAT ersetzt sie am Router durch die Außenadresse. Ohne NAT kommt das Paket an, die Antwort aber nie zurück.
 netz: internet
@@ -936,7 +936,7 @@ muster:
   ip Router-01 Gi0/1 203.0.113.2/30
 
 === a74 | 3 | Falsche DNS-Adresse
-auftrag: Der eingetragene DNS-Server antwortet nicht. Ersetze ihn durch den richtigen.
+auftrag: In Detmold ist das Internet ohnehin langsam, und jetzt antwortet auch noch der eingetragene DNS-Server nicht. Ersetze ihn durch den richtigen.
 hinweis: Prüfe von innen nach außen: eigene Adresse, Gateway, Router-Außenseite, Gegenstelle. NAT ist nur nötig, wenn private Adressen ins Internet gehen.
 grund: Private Adressen werden im Internet nicht geroutet. NAT ersetzt sie am Router durch die Außenadresse. Ohne NAT kommt das Paket an, die Antwort aber nie zurück.
 netz: internet
