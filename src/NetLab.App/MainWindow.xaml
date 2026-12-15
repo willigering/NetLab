@@ -80,7 +80,6 @@
                   <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
                 <DockPanel Margin="0,0,0,8">
-                  <Button DockPanel.Dock="Right" Content="&#xE76B;" Style="{StaticResource FensterKnopf}" Click="LinksKlappen_Click" ToolTip="Gerätebibliothek einklappen"/>
                   <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE968;" Foreground="{StaticResource Akzent}" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"/>
                   <TextBlock Text="Geräte" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"/>
                 </DockPanel>
@@ -109,14 +108,16 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Name="ProjektTitel" Text="Firmennetz" VerticalAlignment="Center" Margin="4,0,12,0" FontWeight="SemiBold"/>
                 <WrapPanel Grid.Column="1" HorizontalAlignment="Right">
-                  <Button Content="Auswahl" x:Name="AuswahlKnopf" Style="{StaticResource AktionsKnopf}" Click="Auswahl_Click"/>
-                  <Button Content="Verbinden" x:Name="VerbindenKnopf" Style="{StaticResource AktionsKnopf}" Click="Verbinden_Click"/>
-                  <Button Content="Rückgängig" Style="{StaticResource AktionsKnopf}" Click="Rueck_Click"/>
-                  <Button Content="Wiederholen" Style="{StaticResource AktionsKnopf}" Click="Vor_Click"/>
-                  <Button Content="Löschen" Style="{StaticResource AktionsKnopf}" Click="Loeschen_Click"/>
-                  <Button Content="Anordnen" Style="{StaticResource AktionsKnopf}" Click="Anordnen_Click"/>
-                  <Button Content="Fokus" Style="{StaticResource AktionsKnopf}" Click="Fokus_Click" ToolTip="Geräte und Eigenschaften ausblenden"/>
-                  <Button Content="Standard" Style="{StaticResource AktionsKnopf}" Click="StandardFenster_Click" ToolTip="Fensteranordnung zurücksetzen"/>
+                  <Button Content="Auswahl" x:Name="AuswahlKnopf" Style="{StaticResource AktionsKnopf}" Padding="6,5" Margin="0,0,3,0" FontSize="12" Click="Auswahl_Click"/>
+                  <Button Content="Verbinden" x:Name="VerbindenKnopf" Style="{StaticResource AktionsKnopf}" Padding="6,5" Margin="0,0,3,0" FontSize="12" Click="Verbinden_Click"/>
+                  <Button Content="Rückgängig" Style="{StaticResource AktionsKnopf}" Padding="6,5" Margin="0,0,3,0" FontSize="12" Click="Rueck_Click"/>
+                  <Button Content="Wiederholen" Style="{StaticResource AktionsKnopf}" Padding="6,5" Margin="0,0,3,0" FontSize="12" Click="Vor_Click"/>
+                  <Button Content="Löschen" Style="{StaticResource AktionsKnopf}" Padding="6,5" Margin="0,0,3,0" FontSize="12" Click="Loeschen_Click"/>
+                  <Button Content="Anordnen" Style="{StaticResource AktionsKnopf}" Padding="6,5" Margin="0,0,3,0" FontSize="12" Click="Anordnen_Click"/>
+                  <Button x:Name="GeraeteKnopf" Content="Geräte" Style="{StaticResource AktionsKnopf}" Padding="6,5" Margin="0,0,3,0" FontSize="12" Click="GeraeteUmschalten_Click" ToolTip="Gerätebibliothek links ein- oder ausblenden"/>
+                  <Button x:Name="EigenschaftenKnopf" Content="Eigenschaften" Style="{StaticResource AktionsKnopf}" Padding="6,5" Margin="0,0,3,0" FontSize="12" Click="EigenschaftenUmschalten_Click" ToolTip="Gerätekonfiguration rechts ein- oder ausblenden"/>
+                  <Button Content="Fokus" Style="{StaticResource AktionsKnopf}" Padding="6,5" Margin="0,0,3,0" FontSize="12" Click="Fokus_Click" ToolTip="Geräte und Eigenschaften ausblenden"/>
+                  <Button Content="Zurücksetzen" Style="{StaticResource AktionsKnopf}" Padding="6,5" Margin="8,0,3,0" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Akzent}" BorderBrush="{StaticResource Akzent}" Click="StandardFenster_Click" ToolTip="Fenster zurücksetzen: Geräte, Eigenschaften und alle Spalten und Zeilen auf Standardbreite, wird gespeichert"/>
                   <CheckBox x:Name="RasterKasten" Content="Raster" IsChecked="True" VerticalAlignment="Center" Margin="4,0,2,0" Checked="Raster_Changed" Unchecked="Raster_Changed"/>
                 </WrapPanel>
               </Grid>
@@ -153,7 +154,6 @@
               <Grid ClipToBounds="True">
                 <local:NetzHintergrund x:Name="NetzRechts"/>
                 <DockPanel Margin="10,0,4,0">
-                  <Button DockPanel.Dock="Right" Content="&#xE76C;" Style="{StaticResource FensterKnopf}" Click="RechtsKlappen_Click" ToolTip="Eigenschaften einklappen"/>
                   <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE90F;" Foreground="{StaticResource Akzent}" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"/>
                   <TextBlock x:Name="EigenschaftTitel" Text="Gerätekonfiguration" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"/>
                 </DockPanel>
@@ -193,11 +193,11 @@
 
           <Grid Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="5" Margin="4,0,4,4">
             <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="2.4*" MinWidth="260"/>
+              <ColumnDefinition x:Name="SpalteTerminal" Width="2.4*" MinWidth="260"/>
               <ColumnDefinition Width="6"/>
-              <ColumnDefinition Width="*" MinWidth="160"/>
+              <ColumnDefinition x:Name="SpalteSpur" Width="*" MinWidth="160"/>
               <ColumnDefinition Width="6"/>
-              <ColumnDefinition Width="*" MinWidth="160"/>
+              <ColumnDefinition x:Name="SpalteErgebnis" Width="*" MinWidth="160"/>
             </Grid.ColumnDefinitions>
             <Border x:Name="TerminalKarte" Style="{StaticResource KarteRahmen}" Margin="0,4,4,0">
               <DockPanel>

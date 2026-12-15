@@ -5,7 +5,7 @@ SetCompressor /SOLID lzma
 RequestExecutionLevel user
 
 !ifndef VERSION
-  !define VERSION "0.4.7"
+  !define VERSION "0.4.1"
 !endif
 !ifndef SRC
   !error "SRC fehlt"
@@ -63,6 +63,7 @@ Section "NetLab" SecApp
   File "${SRC}\LICENSE"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\NetLab.lnk" "$INSTDIR\${EXE}"
+  CreateShortcut "$DESKTOP\NetLab.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0 SW_SHOWNORMAL "" "NetLab – Die interaktive Netzwerkwerkstatt"
   WriteRegStr HKCU "${APP_KEY}" "InstallDir" "$INSTDIR"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayName" "${APPNAME} ${VERSION}"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayVersion" "${VERSION}"
@@ -80,6 +81,7 @@ Section "Uninstall"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\NetLab.lnk"
+  Delete "$DESKTOP\NetLab.lnk"
   DeleteRegKey HKCU "${UNINST_KEY}"
   DeleteRegKey HKCU "${APP_KEY}"
   DeleteRegKey /ifempty HKCU "Software\Gering Digital"

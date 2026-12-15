@@ -88,6 +88,10 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        var breiteBeobachter = System.ComponentModel.DependencyPropertyDescriptor.FromProperty(ColumnDefinition.WidthProperty, typeof(ColumnDefinition));
+        breiteBeobachter.AddValueChanged(SpalteLinks, (_, _) => KlappKnoepfeAktualisieren());
+        breiteBeobachter.AddValueChanged(SpalteRechts, (_, _) => KlappKnoepfeAktualisieren());
+        KlappKnoepfeAktualisieren();
         spielTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
         spielTimer.Tick += (_, _) => SpielTick();
         if (!selbsttest && !bildlauf) LadeEinstellungen();
@@ -2377,15 +2381,32 @@ public partial class MainWindow : Window
         SpalteLinks.Width = new GridLength(200);
         SpalteRechts.Width = new GridLength(300);
         ZeileUnten.Height = new GridLength(340);
+        SpalteTerminal.Width = new GridLength(2.4, GridUnitType.Star);
+        SpalteSpur.Width = new GridLength(1, GridUnitType.Star);
+        SpalteErgebnis.Width = new GridLength(1, GridUnitType.Star);
         SpeichereEinstellungen();
-        Status("Fensteranordnung zurückgesetzt.");
+        Status("Fenster zurückgesetzt: alle Bereiche sichtbar, Standardbreiten.");
     }
 
-    void LinksKlappen_Click(object sender, RoutedEventArgs e)
-        => SpalteLinks.Width = new GridLength(SpalteLinks.Width.Value < 40 ? 200 : 0);
+    // Geräte und Eigenschaften lassen sich über die Knöpfe in der Leiste über der Zeichenfläche ein- und ausblenden.
+    void GeraeteUmschalten_Click(object sender, RoutedEventArgs e)
+    {
+        SpalteLinks.Width = new GridLength(SpalteLinks.Width.Value < 40 ? 200 : 0);
+        SpeichereEinstellungen();
+    }
 
-    void RechtsKlappen_Click(object sender, RoutedEventArgs e)
-        => SpalteRechts.Width = new GridLength(SpalteRechts.Width.Value < 40 ? 300 : 0);
+    void EigenschaftenUmschalten_Click(object sender, RoutedEventArgs e)
+    {
+        SpalteRechts.Width = new GridLength(SpalteRechts.Width.Value < 40 ? 300 : 0);
+        SpeichereEinstellungen();
+    }
+
+    /// <summary>Knopf gedimmt, solange der Bereich eingeklappt ist (auch nach Ziehen am Trenner, Fokus oder Standard).</summary>
+    void KlappKnoepfeAktualisieren()
+    {
+        GeraeteKnopf.Opacity = SpalteLinks.Width.Value < 40 ? 0.55 : 1;
+        EigenschaftenKnopf.Opacity = SpalteRechts.Width.Value < 40 ? 0.55 : 1;
+    }
 
     void Auswahl_Click(object sender, RoutedEventArgs e)
     {

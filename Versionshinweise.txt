@@ -1,3 +1,11 @@
+NetLab 0.4.8
+
+- Die kleinen Pfeile zum Ein- und Ausklappen an den Seitenleisten sind weg. Die Knöpfe „Geräte“ und „Eigenschaften“ in der Leiste über der Zeichenfläche blenden die Bereiche ein und aus; „Fokus“ blendet beide aus.
+- Die Spaltenbreiten stellst du durch Ziehen an den Rändern ein.
+- Neuer Knopf „Zurücksetzen“ in der Leiste: Er blendet alle Bereiche wieder ein und stellt alle Breiten und Höhen auf Standard. Das wird gespeichert.
+- Neues NetLab-Symbol (NL) für Programm, Installer und Verknüpfungen.
+- Der Installer legt jetzt auch eine Verknüpfung auf dem Desktop an.
+
 NetLab 0.4.7
 
 - 84 neue Aufgaben in drei Stufen (Einstieg, Aufbau, Diagnose) mit Prüfung gegen die tatsächliche Topologie und die Terminalausgaben, Hinweis, Musterlösung und Begründung. Aufgaben s1 bis s10 und ihr Fortschritt bleiben unverändert.
