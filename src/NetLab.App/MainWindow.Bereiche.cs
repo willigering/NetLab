@@ -119,6 +119,7 @@ public partial class MainWindow
             if (richtig) treffer++;
             auswertung.Children.Add(Fliesstext((richtig ? "Richtig. " : "Noch nicht. ") + lektion.Quiz[i].Erklaerung));
         }
+        var genieJetzt = genie.Melde(treffer == lektion.Quiz.Count);
         if (treffer == lektion.Quiz.Count)
         {
             geloesteLektionen.Add(lektion.Id);
@@ -127,6 +128,7 @@ public partial class MainWindow
                 SchalteErfolg("grundlagen", "Grundlagen abgeschlossen");
             SpeichereFortschritt();
             auswertung.Children.Add(Fliesstext("Die Lektion ist erledigt."));
+            if (genieJetzt) auswertung.Children.Add(GenieKasten());
         }
         else auswertung.Children.Add(Fliesstext(treffer + " von " + lektion.Quiz.Count + " richtig."));
     }
@@ -206,11 +208,19 @@ public partial class MainWindow
     void WerteSzenario(Szenario dieses, TextBlock ergebnis)
     {
                 var mangel = dieses.Pruefen(projekt);
+                foreach (var altesGenie in AktiveAufgabeInhalt.Children.OfType<Border>().Where(b => b.Tag as string == "genie").ToList())
+                    AktiveAufgabeInhalt.Children.Remove(altesGenie);
+                var genieJetzt = genie.Melde(mangel == null);
                 if (mangel == null)
                 {
                     ergebnis.Text = "Bestanden. Die geforderte Erreichbarkeit stimmt.";
                     ergebnis.FontWeight = FontWeights.SemiBold;
                     ergebnis.Foreground = (Brush)FindResource("Ok");
+                    if (genieJetzt)
+                    {
+                        var pos = AktiveAufgabeInhalt.Children.IndexOf(ergebnis);
+                        if (pos >= 0) AktiveAufgabeInhalt.Children.Insert(pos + 1, GenieKasten());
+                    }
                     ZeigeWeiterKnopf(dieses, ergebnis);
                     if (freigeschalteteErfolge.Add("aufgabe-" + dieses.Id))
                     {
@@ -421,9 +431,11 @@ public partial class MainWindow
                 werkstatt.IsEnabled = false;
                 return;
             }
+            var genieJetzt = genie.Melde(falsch.Count == 0);
             if (falsch.Count == 0)
             {
                 auswertung.Children.Add(Fliesstext("Richtig."));
+                if (genieJetzt) auswertung.Children.Add(GenieKasten());
                 if (!aufgabeGezaehlt)
                 {
                     aufgabeGezaehlt = true;
@@ -510,13 +522,21 @@ public partial class MainWindow
 
     void WerteVlsm(List<TextBox> felder, StackPanel ziel)
     {
+        var richtig = WerteVlsmPruefen(felder, ziel);
+        if (richtig is { } ergebnis && genie.Melde(ergebnis))
+            ziel.Children.Insert(Math.Min(1, ziel.Children.Count), GenieKasten());   // direkt unter „Richtig.“
+    }
+
+    /// <summary>true: richtig, false: falsch, null: noch nichts zu bewerten (leere Felder).</summary>
+    bool? WerteVlsmPruefen(List<TextBox> felder, StackPanel ziel)
+    {
         ziel.Children.Clear();
         if (felder.Any(f => f.Text.Trim().Length == 0))
         {
             ziel.Children.Add(Fliesstext("Trag für jedes Teilnetz Adresse und Präfix ein."));
-            return;
+            return null;
         }
-        if (!Ipv4.Versuchen(vlsmNetz, out var basis)) return;
+        if (!Ipv4.Versuchen(vlsmNetz, out var basis)) return null;
         var teile = new List<(uint Start, uint Ende, int Praefix, long Hosts)>();
         foreach (var feld in felder)
         {
@@ -525,18 +545,18 @@ public partial class MainWindow
             if (schnitt.Length != 2 || !Ipv4.Versuchen(schnitt[0], out var adresse) || !int.TryParse(schnitt[1], out var praefix) || !Ipv4.IstGueltigesPraefix(praefix) || praefix > 32)
             {
                 ziel.Children.Add(Fliesstext(text + " ist keine Schreibweise aus Adresse und Präfix."));
-                return;
+                return false;
             }
             var netzadresse = Ipv4.Netz(adresse, praefix);
             if (netzadresse.Wert != adresse.Wert)
             {
                 ziel.Children.Add(Fliesstext(text + " ist nicht die Netzadresse. Sie wäre " + netzadresse.Text + "/" + praefix + "."));
-                return;
+                return false;
             }
             if (praefix < vlsmPraefix)
             {
                 ziel.Children.Add(Fliesstext(text + " ist größer als das Ausgangsnetz."));
-                return;
+                return false;
             }
             var startBasis = Ipv4.Netz(basis, vlsmPraefix).Wert;
             var blockEnde = (long)adresse.Wert + (1L << (32 - praefix));
@@ -544,7 +564,7 @@ public partial class MainWindow
             if (adresse.Wert < startBasis || blockEnde > endeBasis)
             {
                 ziel.Children.Add(Fliesstext(text + " liegt nicht vollständig in " + vlsmNetz + "/" + vlsmPraefix + "."));
-                return;
+                return false;
             }
             teile.Add((adresse.Wert, (uint)blockEnde, praefix, Ipv4.Hostanzahl(praefix)));
         }
@@ -553,7 +573,7 @@ public partial class MainWindow
                 if (teile[i].Start < teile[j].Ende && teile[j].Start < teile[i].Ende)
                 {
                     ziel.Children.Add(Fliesstext("Zwei Teilnetze überlappen."));
-                    return;
+                    return false;
                 }
         var benutzt = new bool[teile.Count];
         foreach (var bedarf in vlsmBedarf.OrderByDescending(n => n))
@@ -565,12 +585,13 @@ public partial class MainWindow
             {
                 ziel.Children.Add(Fliesstext("Für " + bedarf + " Hosts reicht keines der übrigen Teilnetze."));
                 ZeigeVlsmWeg(ziel);
-                return;
+                return false;
             }
             benutzt[passend] = true;
         }
         ziel.Children.Add(Fliesstext("Richtig. Die Teilnetze erfüllen den Bedarf, auch wenn der Zuschnitt von der größten-zuerst-Lösung abweicht."));
         ZeigeVlsmWeg(ziel);
+        return true;
     }
 
     void ZeigeVlsmWeg(StackPanel ziel)
