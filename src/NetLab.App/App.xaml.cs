@@ -7,6 +7,7 @@ public partial class App : Application
 {
     public App()
     {
+        Mausrad.Installieren();
         DispatcherUnhandledException += (_, e) =>
         {
             Schreibe(e.Exception);
