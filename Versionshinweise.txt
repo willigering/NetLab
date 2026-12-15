@@ -1,3 +1,8 @@
+NetLab 0.4.10
+
+- Viele richtige Antworten hintereinander werden belohnt: Ab der sechsten richtigen Antwort in Folge erscheint unter „Richtig.“ mit etwas Glück „✨ Du bist ein Genie! ✨“.
+- Das Mausrad über den kleinen Code-, Terminal- und Ausgabekästen im Lernpfad und in der Theorie scrollt jetzt die Seite weiter. Lange Zeilen in einem Kasten schiebst du mit Umschalt+Mausrad zur Seite. Große Editoren und Terminals scrollen wie bisher selbst.
+
 NetLab 0.4.9
 
 - Strg+Enter wertet die aktive Aufgabe aus.
