@@ -1,3 +1,10 @@
+NetLab 0.4.9
+
+- Strg+Enter wertet die aktive Aufgabe aus.
+- Nach bestandener Aufgabe erscheint „Nächste Aufgabe“, schon markiert: Enter lädt die nächste offene Aufgabe in die Werkstatt.
+- Die Internet-Aufgaben a72 bis a74 spielen jetzt in Detmold mit schlechter Internetleitung. Kein Bezug mehr zur Stadt Lage.
+- Fehlerbehebung: NetLab hielt sich nach dem Update auf 0.4.8 selbst noch für 0.4.7 und bot dasselbe Update erneut an. Die Versionsangabe im Programm ist jetzt richtig.
+
 NetLab 0.4.8
 
 - Die kleinen Pfeile zum Ein- und Ausklappen an den Seitenleisten sind weg. Die Knöpfe „Geräte“ und „Eigenschaften“ in der Leiste über der Zeichenfläche blenden die Bereiche ein und aus; „Fokus“ blendet beide aus.
